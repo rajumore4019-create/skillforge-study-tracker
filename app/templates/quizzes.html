@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+{% block title %}Knowledge Test · SkillForge{% endblock %}
+{% block topbar_title %}Knowledge Test{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <div class="eyebrow">Active Recall &amp; Assessment</div>
+    <h1>Knowledge Test</h1>
+    <p class="muted">Generate short quizzes from your studied skills &amp; topics and flag weak areas for revision.</p>
+  </div>
+  {% if ai_configured %}
+    <span class="badge badge-success">AI Quiz Mode Ready</span>
+  {% else %}
+    <span class="badge badge-primary">Curated Topic Quiz Bank</span>
+  {% endif %}
+</section>
+
+{% if skills %}
+  <section class="panel" style="margin-bottom:20px;">
+    <form method="post" class="filter-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="generate">
+      <select class="input" name="skill_id" aria-label="Choose skill">
+        {% for skill in skills %}
+          <option value="{{ skill.id }}">{{ skill.name }}</option>
+        {% endfor %}
+      </select>
+      <select class="input" name="topic_id" aria-label="Optional topic">
+        <option value="">General Skill Review</option>
+        {% for skill in skills %}
+          {% for topic in skill.topics %}
+            <option value="{{ topic.id }}">{{ skill.name }} · {{ topic.name }}</option>
+          {% endfor %}
+        {% endfor %}
+      </select>
+      <button class="btn btn-primary" type="submit">Generate Quiz</button>
+    </form>
+  </section>
+{% else %}
+  <div class="empty-state" style="margin-bottom:20px;">
+    <h3>Create a skill first</h3>
+    <p>Add skills and topics to generate targeted Knowledge Tests.</p>
+    <a class="btn btn-primary" href="{{ url_for('skills') }}">Go to Skills</a>
+  </div>
+{% endif %}
+
+{% if active_quiz %}
+  <section class="panel" style="margin-bottom:20px;">
+    <div class="panel-head">
+      <h2>Quiz: {{ active_quiz.topic_name }} ({{ active_quiz.skill_name }})</h2>
+      <span class="badge badge-primary">{{ active_quiz.questions|length }} Questions</span>
+    </div>
+    <form method="post" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="submit">
+      {% for q in active_quiz.questions %}
+        {% set q_idx = loop.index0 %}
+        <div style="padding:14px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2);">
+          <strong>Q{{ loop.index }}. {{ q.prompt }}</strong>
+          <div class="quiz-options">
+            {% for opt in q.options %}
+              <label class="quiz-option">
+                <input type="radio" name="q_{{ q_idx }}" value="{{ opt }}" required>
+                <span>{{ opt }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+      <button class="btn btn-primary" type="submit">Submit Knowledge Test</button>
+    </form>
+  </section>
+{% endif %}
+
+{% if last_result %}
+  <section class="panel" style="margin-bottom:20px;">
+    <div class="panel-head">
+      <h2>Results: {{ last_result.topic_name }}</h2>
+      <span class="badge {% if last_result.needs_revision %}badge-warning{% else %}badge-success{% endif %}">
+        {{ last_result.score }} / {{ last_result.total }} ({{ last_result.percentage }}%)
+      </span>
+    </div>
+    {% if last_result.needs_revision %}
+      <div class="alert alert-warning">Score below 70% — "{{ last_result.topic_name }}" has been flagged for Smart Revision.</div>
+    {% endif %}
+    <div class="list-stack">
+      {% for r in last_result.results %}
+        <div class="list-row">
+          <div class="list-row-main">
+            <div class="list-row-title">{{ r.prompt }}</div>
+            <p class="muted" style="font-size:12.5px;">Your answer: <strong>{{ r.chosen }}</strong> · Correct: <strong>{{ r.correct }}</strong></p>
+            <p class="muted" style="font-size:12px;">{{ r.explanation }}</p>
+          </div>
+          <span class="badge {% if r.is_correct %}badge-success{% else %}badge-danger{% endif %}">
+            {% if r.is_correct %}Correct{% else %}Incorrect{% endif %}
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Recent Quiz Attempts</h2>
+    <span class="badge">{{ attempts|length }}</span>
+  </div>
+  {% if attempts %}
+    <div class="table-wrap">
+      <table class="resp-table">
+        <thead>
+          <tr>
+            <th>Topic</th>
+            <th>Skill</th>
+            <th>Score</th>
+            <th>Status</th>
+            <th>Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in attempts %}
+            <tr>
+              <td data-label="Topic"><strong>{{ a.topic_name }}</strong></td>
+              <td data-label="Skill"><span class="badge badge-primary">{{ a.skill_name }}</span></td>
+              <td data-label="Score">{{ a.score }} / {{ a.total_questions }}</td>
+              <td data-label="Status">
+                {% if a.needs_revision %}
+                  <span class="badge badge-warning">Needs Revision</span>
+                {% else %}
+                  <span class="badge badge-success">Mastered</span>
+                {% endif %}
+              </td>
+              <td data-label="Date">
+                <span data-utc="{{ ensure_utc(a.created_at).isoformat() }}" data-format="datetime">
+                  {{ ensure_utc(a.created_at).strftime('%d %b %Y %H:%M UTC') }}
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No quiz attempts yet. Generate a quiz above to verify retention.</p>
+  {% endif %}
+</section>
+{% endblock %}

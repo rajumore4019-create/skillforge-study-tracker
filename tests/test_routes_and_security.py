@@ -352,7 +352,7 @@ def test_task_completion_timestamps_timer_duration_reopen_and_dashboard_math(tmp
     # Start timer route works cleanly via HTTP POST
     start_res = client.post(f"/tasks/{t1_id}/start", follow_redirects=True)
     assert start_res.status_code == 200
-    assert b"Learning timer started" in start_res.data
+    assert b"Learning session started" in start_res.data
 
 
 def test_per_user_data_isolation_and_open_redirect_protection(tmp_path):
@@ -432,14 +432,14 @@ def test_dashboard_and_responsive_navigation_markup(tmp_path):
     assert 'href="#"' not in html
     for label in (
         "Total Learning Hours",
-        "Total Skills",
-        "Total Topics",
-        "Completed Tasks",
+        "Skills Learning",
+        "Topics Completed",
         "Pending Tasks",
-        "Overall Completion",
-        "Daily Learning Progress",
-        "Weekly Learning Activity",
-        "Upcoming Learning Tasks",
-        "Recent Completed Tasks",
+        "Overall Progress",
+        "Learning Streak",
+        "Daily Learning Goal",
+        "Weekly Activity",
+        "Recent Activities",
+        "AI Learning Mentor",
     ):
         assert label in html

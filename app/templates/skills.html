@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
-{% block title %}Skills · SkillForge{% endblock %}
-{% block topbar_title %}Skills{% endblock %}
+{% block title %}Skills & Paths · SkillForge{% endblock %}
+{% block topbar_title %}Skills &amp; Smart Learning Paths{% endblock %}
 {% block topbar_action %}
   <a class="btn btn-primary btn-sm" href="#add-skill">+ Add Skill</a>
 {% endblock %}
@@ -9,8 +9,8 @@
 <section class="page-head">
   <div>
     <div class="eyebrow">Skill Library</div>
-    <h1>Manage your skills</h1>
-    <p class="muted">Organize the subjects you are studying and track topics inside each one.</p>
+    <h1>Skills &amp; Smart Learning Paths</h1>
+    <p class="muted">Create skills, auto-generate structured learning paths, or customize topics per stage.</p>
   </div>
 </section>
 
@@ -39,20 +39,27 @@
     {% if items %}
       <div class="list-stack">
         {% for skill in items %}
+          {% set path = paths[skill.id] %}
           <div class="list-row">
             <div class="list-row-main">
               <div class="list-row-title">{{ skill.name }}</div>
               <div class="row-actions" style="margin-top:5px;">
                 <span class="badge badge-primary">{{ skill.category }}</span>
                 <span class="badge">{{ skill.status }}</span>
-                <span class="muted" style="font-size:12px;">{{ skill.topics|length }} topics · {{ skill.tasks|length }} tasks</span>
+                <span class="badge badge-success">{{ path.progress_pct }}% Path ({{ path.completed_topics }}/{{ path.total_topics }})</span>
               </div>
-              {% if skill.description %}
-                <p class="muted" style="font-size:12.5px; margin-top:6px;">{{ skill.description }}</p>
+              {% if path.next_topic %}
+                <p class="muted" style="font-size:12px; margin-top:5px;">Next recommended: <strong>{{ path.next_topic.name }}</strong> ({{ path.next_topic.level }})</p>
               {% endif %}
             </div>
             <div class="row-actions">
-              <a class="btn btn-secondary btn-sm" href="{{ url_for('topics', skill_id=skill.id) }}">Topics</a>
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('topics', skill_id=skill.id) }}">Learning Path</a>
+              {% if path.total_topics == 0 %}
+                <form class="inline-form" method="post" action="{{ url_for('starter_path', skill_id=skill.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-success btn-sm" type="submit">Generate Path</button>
+                </form>
+              {% endif %}
               <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_skill', skill_id=skill.id) }}">Edit</a>
               <form method="post" action="{{ url_for('delete_skill', skill_id=skill.id) }}" onsubmit="return confirm('Delete this skill and all its topics and tasks?');">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -65,7 +72,7 @@
     {% else %}
       <div class="empty-state">
         <h3>No skills yet</h3>
-        <p>Add your first skill using the form to begin structuring topics and tasks.</p>
+        <p>Add your first skill (e.g. Python, SQL, Flask) to generate a Smart Learning Path.</p>
       </div>
     {% endif %}
   </section>

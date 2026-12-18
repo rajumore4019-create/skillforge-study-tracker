@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% block title %}Focus Mode · SkillForge{% endblock %}
+{% block topbar_title %}Focus Mode{% endblock %}
+{% block topbar_action %}
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('tasks') }}">Exit Focus</a>
+{% endblock %}
+
+{% block content %}
+{% if task %}
+  <section class="panel focus-card">
+    <div class="eyebrow">Distraction-Free Study Session</div>
+    <h1>{{ task.title }}</h1>
+    <div class="row-actions" style="justify-content:center; margin-top:10px;">
+      <span class="badge badge-primary">{{ task.skill.name }}</span>
+      {% if task.topic %}
+        <span class="badge">{{ task.topic.name }}</span>
+      {% endif %}
+      <span class="badge">{{ task.priority }} priority</span>
+    </div>
+
+    <div class="focus-clock">
+      {% if task.started_at %}
+        <span class="live-timer"
+              data-started-utc="{{ ensure_utc(task.started_at).isoformat() }}"
+              data-accumulated-seconds="{{ task.accumulated_seconds or 0 }}">
+          {{ format_duration(elapsed_seconds) }}
+        </span>
+      {% elif task.is_paused %}
+        <span>{{ format_duration(elapsed_seconds) }}</span>
+      {% else %}
+        <span>0m 00s</span>
+      {% endif %}
+    </div>
+
+    <p class="muted" style="margin-bottom:22px;">
+      {% if task.started_at %}
+        Active learning timer is running. Paused intervals are excluded automatically.
+      {% elif task.is_paused %}
+        Session paused cleanly at {{ format_duration(elapsed_seconds) }}. Resume when ready.
+      {% else %}
+        Click Start Session to begin tracking active study time for this task.
+      {% endif %}
+    </p>
+
+    <div class="row-actions" style="justify-content:center;">
+      {% if task.started_at %}
+        <form class="inline-form" method="post" action="{{ url_for('pause_task', task_id=task.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ url_for('focus_mode', task_id=task.id) }}">
+          <button class="btn btn-secondary" type="submit">Pause Session</button>
+        </form>
+      {% elif task.is_paused %}
+        <form class="inline-form" method="post" action="{{ url_for('resume_task', task_id=task.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ url_for('focus_mode', task_id=task.id) }}">
+          <button class="btn btn-primary" type="submit">Resume Session</button>
+        </form>
+      {% else %}
+        <form class="inline-form" method="post" action="{{ url_for('start_task', task_id=task.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ url_for('focus_mode', task_id=task.id) }}">
+          <button class="btn btn-primary" type="submit">Start Session</button>
+        </form>
+      {% endif %}
+
+      <form class="inline-form" method="post" action="{{ url_for('complete_task', task_id=task.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+        <button class="btn btn-success" type="submit">Finish &amp; Complete</button>
+      </form>
+    </div>
+
+    {% if pending_tasks|length > 1 %}
+      <div style="margin-top:28px; padding-top:18px; border-top:1px solid var(--border);">
+        <strong style="font-size:12.5px; color:var(--muted);">Switch Focus Task</strong>
+        <div class="row-actions" style="justify-content:center; margin-top:10px;">
+          {% for pt in pending_tasks[:5] %}
+            <a class="btn {% if pt.id == task.id %}btn-secondary{% else %}btn-ghost{% endif %} btn-sm"
+               href="{{ url_for('focus_mode', task_id=pt.id) }}">{{ pt.title }}</a>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </section>
+{% else %}
+  <div class="empty-state">
+    <h3>No pending tasks for Focus Mode</h3>
+    <p>Create a study task first, then enter Focus Mode to track uninterrupted study sessions.</p>
+    <a class="btn btn-primary" href="{{ url_for('tasks') }}">Go to Tasks</a>
+  </div>
+{% endif %}
+{% endblock %}

@@ -2,15 +2,15 @@
 {% block title %}Tasks · SkillForge{% endblock %}
 {% block topbar_title %}Tasks{% endblock %}
 {% block topbar_action %}
-  <a class="btn btn-primary btn-sm" href="{{ url_for('history') }}">Learning History</a>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('focus_mode') }}">Focus Mode</a>
 {% endblock %}
 
 {% block content %}
 <section class="page-head">
   <div>
     <div class="eyebrow">Action Plan</div>
-    <h1>Study Tasks</h1>
-    <p class="muted">Start a learning timer before studying, or check off a task to automatically save completion history.</p>
+    <h1>Study Tasks &amp; Sessions</h1>
+    <p class="muted">Start, pause, and resume active learning timers (paused time is excluded), or check off any task.</p>
   </div>
 </section>
 
@@ -70,7 +70,7 @@
               <th>Topic</th>
               <th>Due Date</th>
               <th>Priority</th>
-              <th>Status / Completion</th>
+              <th>Session / Status</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -109,25 +109,44 @@
                       </div>
                     {% endif %}
                   {% elif task.started_at %}
-                    <span class="badge badge-warning live-timer" data-started-utc="{{ ensure_utc(task.started_at).isoformat() }}">Timer active</span>
+                    <span class="badge badge-warning live-timer"
+                          data-started-utc="{{ ensure_utc(task.started_at).isoformat() }}"
+                          data-accumulated-seconds="{{ task.accumulated_seconds or 0 }}">Running</span>
+                  {% elif task.is_paused %}
+                    <span class="badge">Paused · {{ format_duration(task.accumulated_seconds) }}</span>
                   {% else %}
                     <span class="badge">{{ task.status }}</span>
                   {% endif %}
                 </td>
                 <td data-label="Actions">
                   <div class="row-actions">
-                    {% if task.status != 'Completed' and not task.started_at %}
-                      <form class="inline-form" method="post" action="{{ url_for('start_task', task_id=task.id) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <input type="hidden" name="next" value="{{ url_for('tasks', skill_id=task.skill_id, status=status_filter) }}">
-                        <button class="btn btn-secondary btn-sm" type="submit">Start Timer</button>
-                      </form>
+                    {% if task.status != 'Completed' %}
+                      {% if task.started_at %}
+                        <form class="inline-form" method="post" action="{{ url_for('pause_task', task_id=task.id) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="next" value="{{ url_for('tasks', skill_id=task.skill_id, status=status_filter) }}">
+                          <button class="btn btn-secondary btn-sm" type="submit">Pause</button>
+                        </form>
+                      {% elif task.is_paused %}
+                        <form class="inline-form" method="post" action="{{ url_for('resume_task', task_id=task.id) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="next" value="{{ url_for('tasks', skill_id=task.skill_id, status=status_filter) }}">
+                          <button class="btn btn-secondary btn-sm" type="submit">Resume</button>
+                        </form>
+                      {% else %}
+                        <form class="inline-form" method="post" action="{{ url_for('start_task', task_id=task.id) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="next" value="{{ url_for('tasks', skill_id=task.skill_id, status=status_filter) }}">
+                          <button class="btn btn-secondary btn-sm" type="submit">Start Learning</button>
+                        </form>
+                      {% endif %}
+                      <a class="btn btn-ghost btn-sm" href="{{ url_for('focus_mode', task_id=task.id) }}">Focus</a>
                     {% endif %}
                     <form class="inline-form" method="post" action="{{ url_for('complete_task', task_id=task.id) }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <input type="hidden" name="next" value="{{ url_for('tasks', skill_id=task.skill_id, status=status_filter) }}">
                       <button class="btn {% if task.status == 'Completed' %}btn-ghost{% else %}btn-success{% endif %} btn-sm" type="submit">
-                        {% if task.status == 'Completed' %}Reopen{% else %}Complete{% endif %}
+                        {% if task.status == 'Completed' %}Reopen{% else %}Finish{% endif %}
                       </button>
                     </form>
                     <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_task', task_id=task.id) }}">Edit</a>

@@ -26,11 +26,19 @@
         </a>
         <a class="nav-item {% if request.endpoint in ['skills', 'edit_skill', 'topics', 'edit_topic'] %}active{% endif %}" href="{{ url_for('skills') }}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-          <span>Skills</span>
+          <span>Skills &amp; Paths</span>
         </a>
         <a class="nav-item {% if request.endpoint in ['tasks', 'edit_task'] %}active{% endif %}" href="{{ url_for('tasks') }}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           <span>Tasks</span>
+        </a>
+        <a class="nav-item {% if request.endpoint == 'focus_mode' %}active{% endif %}" href="{{ url_for('focus_mode') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+          <span>Focus Mode</span>
+        </a>
+        <a class="nav-item {% if request.endpoint == 'quizzes' %}active{% endif %}" href="{{ url_for('quizzes') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+          <span>Knowledge Test</span>
         </a>
         <a class="nav-item {% if request.endpoint == 'history' %}active{% endif %}" href="{{ url_for('history') }}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
@@ -83,7 +91,7 @@
         {% block content %}{% endblock %}
       </main>
 
-      <footer class="footer">SkillForge Study Tracker · Focused daily learning &amp; progress analytics</footer>
+      <footer class="footer">SkillForge Study Tracker · Intelligent learning &amp; progress analytics</footer>
     </div>
   </div>
 {% else %}
@@ -107,7 +115,7 @@
       {% block public_content %}{% endblock %}
     </div>
   </main>
-  <footer class="footer">SkillForge Study Tracker · Focused daily learning &amp; progress analytics</footer>
+  <footer class="footer">SkillForge Study Tracker · Intelligent learning &amp; progress analytics</footer>
 {% endif %}
 
 <script>
@@ -131,7 +139,6 @@
     if (e.key === 'Escape') setDrawer(false);
   });
 
-  // Format UTC timestamps cleanly in user's local timezone
   document.querySelectorAll('[data-utc]').forEach(function (el) {
     var raw = el.getAttribute('data-utc');
     var mode = el.getAttribute('data-format') || 'datetime';
@@ -147,19 +154,24 @@
     }
   });
 
-  // Live elapsed timer badge for active learning sessions
+  function formatSecs(secs) {
+    var h = Math.floor(secs / 3600);
+    var m = Math.floor((secs % 3600) / 60);
+    var s = secs % 60;
+    if (h > 0) return h + 'h ' + m + 'm ' + (s < 10 ? '0' : '') + s + 's';
+    return m + 'm ' + (s < 10 ? '0' : '') + s + 's';
+  }
+
   function updateTimers() {
     var now = Date.now();
     document.querySelectorAll('[data-started-utc]').forEach(function (el) {
       var raw = el.getAttribute('data-started-utc');
+      var base = parseInt(el.getAttribute('data-accumulated-seconds') || '0', 10) || 0;
       if (!raw) return;
       var started = Date.parse(raw);
       if (isNaN(started)) return;
-      var secs = Math.max(0, Math.floor((now - started) / 1000));
-      var h = Math.floor(secs / 3600);
-      var m = Math.floor((secs % 3600) / 60);
-      var s = secs % 60;
-      el.textContent = h > 0 ? (h + 'h ' + m + 'm') : (m + 'm ' + (s < 10 ? '0' : '') + s + 's');
+      var secs = base + Math.max(0, Math.floor((now - started) / 1000));
+      el.textContent = formatSecs(secs);
     });
   }
   if (document.querySelector('[data-started-utc]')) {

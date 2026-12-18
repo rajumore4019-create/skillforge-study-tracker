@@ -5,16 +5,16 @@
 {% block content %}
 <section class="page-head">
   <div>
-    <div class="eyebrow">Topic Tracker</div>
+    <div class="eyebrow">Smart Learning Path</div>
     <h1>Edit {{ topic.name }}</h1>
   </div>
-  <a class="btn btn-ghost btn-sm" href="{{ url_for('topics', skill_id=topic.skill_id) }}">← Back to Topics</a>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('topics', skill_id=topic.skill_id) }}">← Back to Learning Path</a>
 </section>
 
 <section class="panel" style="max-width:560px;">
   <form method="post" class="form-stack">
     {{ form.hidden_tag() }}
-    {% for field in [form.name, form.status, form.notes] %}
+    {% for field in [form.name, form.level, form.order_index, form.status, form.notes] %}
       <label class="field">{{ field.label.text }}
         {{ field(class_='input textarea' if field.name == 'notes' else 'input') }}
         {% for e in field.errors %}<small class="error">{{ e }}</small>{% endfor %}

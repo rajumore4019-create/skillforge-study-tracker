@@ -5,65 +5,57 @@
 {% block content %}
 <section class="page-head">
   <div>
-    <div class="eyebrow">Overview</div>
+    <div class="eyebrow">Command Center</div>
     <h1>Welcome back, {{ current_user.name }}</h1>
-    <p class="muted">Track your daily momentum, learning hours, and upcoming study milestones.</p>
+    <p class="muted">Real-time progress, smart study recommendations, and your AI Learning Mentor.</p>
   </div>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('focus_mode') }}">Enter Focus Mode</a>
 </section>
 
-<!-- 5 Core KPI Cards -->
-<section class="kpi-grid" aria-label="Study Metrics">
+<!-- 6 Core KPI Cards -->
+<section class="kpi-grid kpi-grid-6" aria-label="Study Metrics">
   <article class="kpi-card">
-    <div class="kpi-top">
-      <span>Total Learning Hours</span>
-      <span class="kpi-icon">⏱</span>
-    </div>
+    <div class="kpi-top"><span>Total Learning Hours</span><span class="kpi-icon">⏱</span></div>
     <div class="kpi-value">{{ total_learning_hours }}h</div>
-    <div class="kpi-sub">{{ total_learning_label }} tracked total</div>
+    <div class="kpi-sub">{{ total_learning_label }} tracked</div>
   </article>
 
   <article class="kpi-card">
-    <div class="kpi-top">
-      <span>Total Skills</span>
-      <span class="kpi-icon">◈</span>
-    </div>
+    <div class="kpi-top"><span>Skills Learning</span><span class="kpi-icon">◈</span></div>
     <div class="kpi-value">{{ total_skills }}</div>
-    <div class="kpi-sub">Active learning tracks</div>
+    <div class="kpi-sub">{{ completed_skills }} completed</div>
   </article>
 
   <article class="kpi-card">
-    <div class="kpi-top">
-      <span>Total Topics</span>
-      <span class="kpi-icon">▤</span>
-    </div>
-    <div class="kpi-value">{{ total_topics }}</div>
-    <div class="kpi-sub">Structured study areas</div>
-  </article>
-
-  <article class="kpi-card">
-    <div class="kpi-top">
-      <span>Completed Tasks</span>
-      <span class="kpi-icon">✓</span>
-    </div>
-    <div class="kpi-value">{{ completed_tasks }}</div>
-    <div class="kpi-sub">{{ completion_pct }}% overall completion</div>
+    <div class="kpi-top"><span>Topics Completed</span><span class="kpi-icon">▤</span></div>
+    <div class="kpi-value">{{ topics_completed }}/{{ total_topics }}</div>
+    <div class="kpi-sub">Path progress</div>
   </article>
 
   <article class="kpi-card {% if overdue_tasks > 0 %}kpi-warn{% endif %}">
-    <div class="kpi-top">
-      <span>Pending Tasks</span>
-      <span class="kpi-icon">◷</span>
-    </div>
+    <div class="kpi-top"><span>Pending Tasks</span><span class="kpi-icon">◷</span></div>
     <div class="kpi-value">{{ pending_tasks }}</div>
     <div class="kpi-sub">{% if overdue_tasks > 0 %}{{ overdue_tasks }} overdue{% else %}On schedule{% endif %}</div>
   </article>
+
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Overall Progress</span><span class="kpi-icon">✓</span></div>
+    <div class="kpi-value">{{ completion_pct }}%</div>
+    <div class="kpi-sub">{{ completed_tasks }}/{{ total_tasks }} tasks done</div>
+  </article>
+
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Learning Streak</span><span class="kpi-icon">★</span></div>
+    <div class="kpi-value">{{ learning_streak }}d</div>
+    <div class="kpi-sub">Consecutive active days</div>
+  </article>
 </section>
 
-<!-- Progress & Weekly Activity Analytics -->
+<!-- Progress Charts + Daily Goal -->
 <section class="analytics-grid" aria-label="Progress and Activity">
   <article class="panel">
     <div class="panel-head">
-      <h2>Overall Completion</h2>
+      <h2>Overall Progress</h2>
       <span class="badge badge-success">{{ completed_tasks }} / {{ total_tasks }} tasks</span>
     </div>
     {% set circumference = 251.2 %}
@@ -77,31 +69,34 @@
       </svg>
       <div class="ring-stat">
         <strong>{{ completion_pct }}%</strong>
-        <p class="muted">{{ pending_tasks }} tasks remaining across {{ total_skills }} skills.</p>
+        <p class="muted">{{ pending_tasks }} remaining · {{ total_skills }} skills</p>
       </div>
     </div>
   </article>
 
   <article class="panel">
     <div class="panel-head">
-      <h2>Daily Learning Progress</h2>
-      <span class="badge badge-primary">{{ completed_today }} done today</span>
+      <h2>Daily Learning Goal</h2>
+      <span class="badge badge-primary">{{ completed_today }} / {{ goal_tasks }} tasks</span>
     </div>
-    <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px;">
-      <strong style="font-family:'Space Grotesk',sans-serif; font-size:26px;">{{ daily_pct }}%</strong>
-      <span class="muted" style="font-size:12.5px;">Time today: {{ tracked_today_label }}</span>
+    <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
+      <strong style="font-family:'Space Grotesk',sans-serif; font-size:24px;">{{ daily_pct }}%</strong>
+      <span class="muted" style="font-size:12px;">Today: {{ tracked_today_label }} / {{ goal_minutes }}m</span>
     </div>
     <div class="progress-track" role="progressbar" aria-valuenow="{{ daily_pct }}" aria-valuemin="0" aria-valuemax="100">
       <div class="progress-fill" style="width: {{ daily_pct }}%;"></div>
     </div>
-    <p class="muted" style="font-size:12.5px;">
-      {{ completed_today }} completed today · {{ due_today_or_overdue }} due today or overdue
-    </p>
+    <form method="post" action="{{ url_for('update_goals') }}" class="filter-form" style="margin-top:10px;">
+      {{ goal_form.hidden_tag() }}
+      <input class="input" type="number" name="daily_goal_tasks" value="{{ goal_tasks }}" min="1" max="50" aria-label="Daily tasks target" style="width:74px;" title="Daily tasks target">
+      <input class="input" type="number" name="daily_goal_minutes" value="{{ goal_minutes }}" min="5" max="720" aria-label="Daily minutes target" style="width:84px;" title="Daily minutes target">
+      <button class="btn btn-secondary btn-sm" type="submit">Save Goal</button>
+    </form>
   </article>
 
   <article class="panel">
     <div class="panel-head">
-      <h2>Weekly Learning Activity</h2>
+      <h2>Weekly Activity</h2>
       <span class="badge">{{ weekly_total_completed }} in 7d</span>
     </div>
     <div class="week-chart" aria-label="7-day task completion chart">
@@ -118,16 +113,47 @@
   </article>
 </section>
 
-<!-- Upcoming & Recent Completed Tasks -->
+<!-- Smart Study Recommendation + AI Personal Learning Mentor -->
 <section class="split-grid">
   <article class="panel">
     <div class="panel-head">
-      <h2>Upcoming Learning Tasks</h2>
-      <a class="text-link" href="{{ url_for('tasks') }}">Manage tasks →</a>
+      <h2>Today's Learning Plan &amp; Deadlines</h2>
+      <a class="text-link" href="{{ url_for('quizzes') }}">Knowledge Test →</a>
     </div>
+
+    <div style="padding:14px; border-radius:12px; background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.28); margin-bottom:16px;">
+      <div class="eyebrow" style="margin-bottom:4px;">Smart Recommendation</div>
+      <div style="font-weight:700; font-size:15px;">{{ recommendations.primary_headline }}</div>
+      <p class="muted" style="font-size:12.5px;">{{ recommendations.primary_reason }}</p>
+      {% if recommendations.time_advice %}
+        <p class="muted" style="font-size:12px; margin-top:6px;">{{ recommendations.time_advice }}</p>
+      {% endif %}
+    </div>
+
+    {% if recommendations.revision_topics %}
+      <div style="margin-bottom:14px;">
+        <strong style="font-size:13px;">Smart Revision Reminders</strong>
+        <div class="list-stack" style="margin-top:8px;">
+          {% for rev in recommendations.revision_topics[:2] %}
+            <div class="list-row">
+              <div class="list-row-main">
+                <div class="list-row-title">{{ rev.topic.name }} <span class="badge badge-warning">{{ rev.skill.name }}</span></div>
+                <p class="muted" style="font-size:12px;">{{ rev.reason }}</p>
+              </div>
+              <form class="inline-form" method="post" action="{{ url_for('revise_topic', topic_id=rev.topic.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+                <button class="btn btn-secondary btn-sm" type="submit">Mark Revised</button>
+              </form>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
     {% if upcoming_tasks %}
       <div class="list-stack">
-        {% for task in upcoming_tasks %}
+        {% for task in upcoming_tasks[:4] %}
           <div class="list-row">
             <form class="inline-form" method="post" action="{{ url_for('complete_task', task_id=task.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -138,40 +164,97 @@
               <div class="list-row-title">{{ task.title }}</div>
               <div class="row-actions" style="margin-top:4px;">
                 <span class="badge badge-primary">{{ task.skill.name }}</span>
-                <span class="badge {% if task.priority in ['Critical', 'High'] %}badge-danger{% elif task.priority == 'Low' %}badge-success{% endif %}">{{ task.priority }}</span>
                 {% if task.due_date %}
-                  <span class="muted" style="font-size:12px;">Due {{ task.due_date.strftime('%d %b %Y') }}</span>
+                  <span class="badge {% if task.due_date %}badge-warning{% endif %}">Due {{ task.due_date.strftime('%d %b') }}</span>
                 {% endif %}
                 {% if task.started_at %}
-                  <span class="badge badge-warning live-timer" data-started-utc="{{ ensure_utc(task.started_at).isoformat() }}">Active</span>
+                  <span class="badge badge-warning live-timer"
+                        data-started-utc="{{ ensure_utc(task.started_at).isoformat() }}"
+                        data-accumulated-seconds="{{ task.accumulated_seconds or 0 }}">Active</span>
+                {% elif task.is_paused %}
+                  <span class="badge">Paused · {{ format_duration(task.accumulated_seconds) }}</span>
                 {% endif %}
               </div>
             </div>
             <div class="row-actions">
-              {% if not task.started_at %}
-                <form class="inline-form" method="post" action="{{ url_for('start_task', task_id=task.id) }}">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
-                  <button class="btn btn-secondary btn-sm" type="submit">Start</button>
-                </form>
-              {% endif %}
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('focus_mode', task_id=task.id) }}">Focus</a>
             </div>
           </div>
         {% endfor %}
       </div>
     {% else %}
       <div class="empty-state">
-        <h3>No pending tasks</h3>
-        <p>Create a skill and add tasks to start building daily momentum.</p>
-        <a class="btn btn-primary btn-sm" href="{{ url_for('tasks') }}">Add first task</a>
+        <h3>Your plan is clear</h3>
+        <p>Add a skill and create study tasks or generate a Smart Learning Path.</p>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('skills') }}">Explore Skills &amp; Paths</a>
       </div>
     {% endif %}
   </article>
 
+  <!-- AI Personal Learning Mentor -->
+  <article class="panel" id="mentor-panel">
+    <div class="panel-head">
+      <h2>AI Learning Mentor</h2>
+      {% if ai_configured %}
+        <span class="badge badge-success">AI Connected</span>
+      {% else %}
+        <span class="badge badge-warning">DB Mentor Mode</span>
+      {% endif %}
+    </div>
+
+    {% if not ai_configured %}
+      <p class="muted" style="font-size:12px; margin-bottom:10px;">
+        External AI API key not configured — answering live from your verified database records (configure <code>OPENAI_API_KEY</code> on the server to enable external LLM mode).
+      </p>
+    {% endif %}
+
+    <div class="chat-log" aria-label="Mentor conversation">
+      {% if mentor_messages %}
+        {% for item in mentor_messages %}
+          <div class="chat-bubble {{ item.msg.role }}">
+            <div>{{ item.msg.content }}</div>
+            {% if item.action and not item.msg.action_confirmed %}
+              <form method="post" action="{{ url_for('mentor_confirm', message_id=item.msg.id) }}" style="margin-top:8px;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-success btn-sm" type="submit">Confirm Update ({{ item.action.target_status }})</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="chat-bubble assistant">Hi {{ current_user.name }}! Ask about yesterday's study, your next unlocked topic, weak areas, weekly study plan, or say "Create task Review SQL Joins".</div>
+      {% endif %}
+    </div>
+
+    <div class="mentor-chips">
+      {% for q in [
+        'What did I learn yesterday?',
+        'What is my next topic?',
+        'What are my weak areas?',
+        'Create my learning plan for this week'
+      ] %}
+        <form method="post" action="{{ url_for('mentor_ask') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="prompt" value="{{ q }}">
+          <button class="chip-btn" type="submit">{{ q }}</button>
+        </form>
+      {% endfor %}
+    </div>
+
+    <form method="post" action="{{ url_for('mentor_ask') }}" class="chat-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input class="input" type="text" name="prompt" placeholder="Ask your mentor or create a task..." required maxlength="500">
+      <button class="btn btn-primary" type="submit">Ask Mentor</button>
+    </form>
+  </article>
+</section>
+
+<!-- Recent Completed Tasks & Achievements -->
+<section class="split-grid">
   <article class="panel">
     <div class="panel-head">
-      <h2>Recent Completed Tasks</h2>
-      <a class="text-link" href="{{ url_for('history') }}">Learning History →</a>
+      <h2>Recent Activities</h2>
+      <a class="text-link" href="{{ url_for('history') }}">Full History →</a>
     </div>
     {% if recent_completed %}
       <div class="list-stack">
@@ -184,9 +267,6 @@
                 <span class="muted" style="font-size:12px;" data-utc="{{ ensure_utc(entry.completed_at).isoformat() }}" data-format="datetime">
                   {{ ensure_utc(entry.completed_at).strftime('%d %b %Y %H:%M UTC') }}
                 </span>
-                {% if entry.is_reopened %}
-                  <span class="badge badge-warning">Reopened later</span>
-                {% endif %}
               </div>
             </div>
             <span class="badge">{{ format_duration(entry.duration_seconds) }}</span>
@@ -195,10 +275,26 @@
       </div>
     {% else %}
       <div class="empty-state">
-        <h3>No completed tasks yet</h3>
-        <p>Check off any task to automatically record your completion date, time, and duration.</p>
+        <h3>No completed activities yet</h3>
+        <p>Complete a task or start Focus Mode to record timestamps and duration.</p>
       </div>
     {% endif %}
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Achievements</h2>
+      <span class="badge badge-primary">{{ achievements|length }} / {{ achievement_catalog|length }} unlocked</span>
+    </div>
+    {% set unlocked_codes = achievements|map(attribute='code')|list %}
+    <div class="ach-grid">
+      {% for code, title, desc in achievement_catalog %}
+        <div class="ach-card {% if code not in unlocked_codes %}locked{% endif %}">
+          <strong style="font-size:13px; display:block;">{{ title }}</strong>
+          <small class="muted" style="font-size:11.5px;">{{ desc }}</small>
+        </div>
+      {% endfor %}
+    </div>
   </article>
 </section>
 {% endblock %}

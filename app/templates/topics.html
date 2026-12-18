@@ -1,25 +1,36 @@
 {% extends 'base.html' %}
-{% block title %}Topics · {{ skill.name }} · SkillForge{% endblock %}
-{% block topbar_title %}{{ skill.name }} · Topics{% endblock %}
+{% block title %}Smart Learning Path · {{ skill.name }} · SkillForge{% endblock %}
+{% block topbar_title %}{{ skill.name }} · Learning Path{% endblock %}
 
 {% block content %}
 <section class="page-head">
   <div>
-    <div class="eyebrow">Topic Tracker</div>
-    <h1>{{ skill.name }} topics</h1>
-    <p class="muted">Break this skill down into structured study areas.</p>
+    <div class="eyebrow">Smart Learning Path</div>
+    <h1>{{ skill.name }} Progression</h1>
+    <p class="muted">
+      {{ path_info.completed_topics }} of {{ path_info.total_topics }} topics completed ({{ path_info.progress_pct }}%).
+      {% if path_info.next_topic %}
+        Next unlocked: <strong>{{ path_info.next_topic.name }}</strong> ({{ path_info.next_topic.level }}).
+      {% endif %}
+    </p>
   </div>
-  <a class="btn btn-ghost btn-sm" href="{{ url_for('skills') }}">← Back to Skills</a>
+  <div class="row-actions">
+    <form class="inline-form" method="post" action="{{ url_for('starter_path', skill_id=skill.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-secondary btn-sm" type="submit">Add Starter Path</button>
+    </form>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('skills') }}">← Back to Skills</a>
+  </div>
 </section>
 
 <div class="two-col">
   <section class="panel">
     <div class="panel-head">
-      <h2>Add a topic</h2>
+      <h2>Add custom topic</h2>
     </div>
     <form method="post" class="form-stack">
       {{ form.hidden_tag() }}
-      {% for field in [form.name, form.status, form.notes] %}
+      {% for field in [form.name, form.level, form.order_index, form.status, form.notes] %}
         <label class="field">{{ field.label.text }}
           {{ field(class_='input textarea' if field.name == 'notes' else 'input') }}
           {% for e in field.errors %}<small class="error">{{ e }}</small>{% endfor %}
@@ -31,37 +42,70 @@
 
   <section class="panel">
     <div class="panel-head">
-      <h2>Topics</h2>
-      <span class="badge badge-primary">{{ items|length }} total</span>
+      <h2>Structured Path Stages</h2>
+      <span class="badge badge-primary">{{ path_info.progress_pct }}% Complete</span>
     </div>
-    {% if items %}
-      <div class="list-stack">
-        {% for topic in items %}
-          <div class="list-row">
-            <div class="list-row-main">
-              <div class="list-row-title">{{ topic.name }}</div>
-              <div class="row-actions" style="margin-top:5px;">
-                <span class="badge">{{ topic.status }}</span>
-                <span class="muted" style="font-size:12px;">{{ topic.tasks|length }} linked tasks</span>
+
+    {% if path_info.total_topics > 0 %}
+      <div class="path-stages">
+        {% for stage in path_info.levels %}
+          {% if stage.total > 0 %}
+            <div class="path-stage {% if not stage.unlocked %}locked{% endif %}">
+              <div class="stage-head">
+                <div class="row-actions">
+                  <strong>{{ stage.name }}</strong>
+                  <span class="badge">{{ stage.completed }}/{{ stage.total }}</span>
+                </div>
+                {% if stage.unlocked %}
+                  <span class="badge badge-success">Unlocked</span>
+                {% else %}
+                  <span class="badge badge-warning">Locked · Complete previous stage first</span>
+                {% endif %}
               </div>
-              {% if topic.notes %}
-                <p class="muted" style="font-size:12.5px; margin-top:6px;">{{ topic.notes }}</p>
-              {% endif %}
+              <div class="list-stack">
+                {% for entry in stage.topics %}
+                  {% set topic = entry.topic %}
+                  <div class="list-row">
+                    <div class="list-row-main">
+                      <div class="list-row-title">{{ topic.name }}</div>
+                      <div class="row-actions" style="margin-top:4px;">
+                        <span class="badge {% if entry.is_completed %}badge-success{% endif %}">{{ topic.status }}</span>
+                        {% if entry.is_next %}
+                          <span class="badge badge-primary">Next Recommended</span>
+                        {% endif %}
+                        {% if entry.needs_revision %}
+                          <span class="badge badge-warning">Revision Recommended</span>
+                        {% endif %}
+                      </div>
+                      {% if topic.notes %}
+                        <p class="muted" style="font-size:12px; margin-top:4px;">{{ topic.notes }}</p>
+                      {% endif %}
+                    </div>
+                    <div class="row-actions">
+                      {% if entry.needs_revision %}
+                        <form class="inline-form" method="post" action="{{ url_for('revise_topic', topic_id=topic.id) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="next" value="{{ url_for('topics', skill_id=skill.id) }}">
+                          <button class="btn btn-secondary btn-sm" type="submit">Revised</button>
+                        </form>
+                      {% endif %}
+                      <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_topic', topic_id=topic.id) }}">Edit</a>
+                      <form method="post" action="{{ url_for('delete_topic', topic_id=topic.id) }}" onsubmit="return confirm('Delete this topic? Its tasks will stay intact.');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                      </form>
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
             </div>
-            <div class="row-actions">
-              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_topic', topic_id=topic.id) }}">Edit</a>
-              <form method="post" action="{{ url_for('delete_topic', topic_id=topic.id) }}" onsubmit="return confirm('Delete this topic? Its tasks will stay intact.');">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="btn btn-danger btn-sm" type="submit">Delete</button>
-              </form>
-            </div>
-          </div>
+          {% endif %}
         {% endfor %}
       </div>
     {% else %}
       <div class="empty-state">
-        <h3>No topics yet</h3>
-        <p>Add topics under {{ skill.name }} to organize your study tasks.</p>
+        <h3>No topics in this path yet</h3>
+        <p>Click "Add Starter Path" above or add custom topics on the left.</p>
       </div>
     {% endif %}
   </section>

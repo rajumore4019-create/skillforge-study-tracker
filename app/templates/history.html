@@ -1,47 +1,53 @@
 {% extends 'base.html' %}
-{% block title %}Learning History · SkillForge{% endblock %}
-{% block topbar_title %}Learning History{% endblock %}
+{% block title %}Learning History & Weekly Report · SkillForge{% endblock %}
+{% block topbar_title %}Learning History &amp; Report{% endblock %}
 
 {% block content %}
 <section class="page-head">
   <div>
-    <div class="eyebrow">Completion Audit Log</div>
+    <div class="eyebrow">Completion Audit &amp; Weekly Report</div>
     <h1>Learning History</h1>
-    <p class="muted">Permanent log of completed tasks, timestamps, and actual tracked durations.</p>
+    <p class="muted">Complete record of completed tasks/topics, timestamps, durations, and weekly learning insights.</p>
   </div>
 </section>
 
+<!-- Weekly Learning Report Summary -->
 <section class="kpi-grid kpi-grid-3">
   <article class="kpi-card">
-    <div class="kpi-top"><span>Completed Sessions</span><span class="kpi-icon">✓</span></div>
-    <div class="kpi-value">{{ total_sessions }}</div>
-    <div class="kpi-sub">Preserved completion records</div>
+    <div class="kpi-top"><span>7-Day Study Time</span><span class="kpi-icon">⏱</span></div>
+    <div class="kpi-value">{{ weekly.weekly_study_label }}</div>
+    <div class="kpi-sub">{{ weekly.weekly_total_completed }} completions this week</div>
   </article>
   <article class="kpi-card">
-    <div class="kpi-top"><span>Timed Sessions</span><span class="kpi-icon">⏱</span></div>
-    <div class="kpi-value">{{ timed_sessions }}</div>
-    <div class="kpi-sub">Completed using Start Timer</div>
+    <div class="kpi-top"><span>Weekly Consistency</span><span class="kpi-icon">★</span></div>
+    <div class="kpi-value">{{ weekly.weekly_consistency_pct }}%</div>
+    <div class="kpi-sub">{{ weekly.active_days_this_week }}/7 active days · {{ weekly.learning_streak }}d streak</div>
   </article>
   <article class="kpi-card">
-    <div class="kpi-top"><span>Total Tracked Time</span><span class="kpi-icon">⌛</span></div>
-    <div class="kpi-value">{{ total_tracked_label }}</div>
-    <div class="kpi-sub">Actual recorded study time</div>
+    <div class="kpi-top"><span>Weekly Insight</span><span class="kpi-icon">◈</span></div>
+    <div style="font-size:13.5px; font-weight:600; margin-top:10px; color:var(--text-soft);">{{ weekly.weekly_improvement }}</div>
   </article>
 </section>
 
 <section class="panel">
   <div class="filter-bar">
-    <h2>Completed Task Records</h2>
-    {% if skills %}
-      <form method="get" class="inline-form">
-        <select class="input" name="skill_id" onchange="this.form.submit()" aria-label="Filter history by skill" style="margin:0; min-height:36px;">
-          <option value="">All Skills</option>
-          {% for s in skills %}
-            <option value="{{ s.id }}" {% if selected_skill_id == s.id %}selected{% endif %}>{{ s.name }}</option>
-          {% endfor %}
-        </select>
-      </form>
-    {% endif %}
+    <h2>Completed Records ({{ total_sessions }} · {{ total_tracked_label }})</h2>
+    <form method="get" class="filter-form">
+      <select class="input" name="skill_id" aria-label="Filter by skill">
+        <option value="">All Skills</option>
+        {% for s in skills %}
+          <option value="{{ s.id }}" {% if selected_skill_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+      <select class="input" name="status" aria-label="Filter by status">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All States</option>
+        <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed</option>
+        <option value="reopened" {% if status_filter == 'reopened' %}selected{% endif %}>Reopened Later</option>
+      </select>
+      <input class="input" type="date" name="date_from" value="{{ date_from }}" aria-label="From date">
+      <input class="input" type="date" name="date_to" value="{{ date_to }}" aria-label="To date">
+      <button class="btn btn-secondary btn-sm" type="submit">Filter</button>
+    </form>
   </div>
 
   {% if logs %}
@@ -49,18 +55,24 @@
       <table class="resp-table">
         <thead>
           <tr>
-            <th>Completed Task</th>
-            <th>Skill / Subject</th>
+            <th>Topic / Task</th>
+            <th>Skill</th>
             <th>Completion Date</th>
             <th>Completion Time</th>
-            <th>Learning Duration</th>
-            <th>Record State</th>
+            <th>Duration</th>
+            <th>Quiz / State</th>
           </tr>
         </thead>
         <tbody>
           {% for entry in logs %}
+            {% set quiz = quiz_by_skill.get(entry.skill_id) %}
             <tr>
-              <td data-label="Task"><strong>{{ entry.task_title }}</strong></td>
+              <td data-label="Topic / Task">
+                <strong>{{ entry.task_title }}</strong>
+                {% if entry.topic_name %}
+                  <div class="muted" style="font-size:11.5px;">Topic: {{ entry.topic_name }}</div>
+                {% endif %}
+              </td>
               <td data-label="Skill"><span class="badge badge-primary">{{ entry.skill_name }}</span></td>
               <td data-label="Date">
                 <span data-utc="{{ ensure_utc(entry.completed_at).isoformat() }}" data-format="date">
@@ -77,12 +89,17 @@
                   {{ format_duration(entry.duration_seconds) }}
                 </span>
               </td>
-              <td data-label="State">
-                {% if entry.is_reopened %}
-                  <span class="badge badge-warning">Reopened Later</span>
-                {% else %}
-                  <span class="badge badge-success">Completed</span>
-                {% endif %}
+              <td data-label="Quiz / State">
+                <div class="row-actions">
+                  {% if entry.is_reopened %}
+                    <span class="badge badge-warning">Reopened Later</span>
+                  {% else %}
+                    <span class="badge badge-success">Completed</span>
+                  {% endif %}
+                  {% if quiz %}
+                    <span class="badge">Quiz: {{ quiz.score }}/{{ quiz.total_questions }}</span>
+                  {% endif %}
+                </div>
               </td>
             </tr>
           {% endfor %}
@@ -91,8 +108,8 @@
     </div>
   {% else %}
     <div class="empty-state">
-      <h3>No learning history yet</h3>
-      <p>Complete your first task on the Tasks or Dashboard page to record your learning timeline.</p>
+      <h3>No learning history matches this filter</h3>
+      <p>Complete a task or adjust your date/skill filters above.</p>
       <a class="btn btn-primary btn-sm" href="{{ url_for('tasks') }}">Go to Tasks</a>
     </div>
   {% endif %}
