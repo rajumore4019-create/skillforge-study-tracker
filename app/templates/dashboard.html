@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block title %}Dashboard · SkillForge{% endblock %}{% block content %}
+<section class="page-head"><div><div class="eyebrow">YOUR LEARNING WORKSPACE</div><h1>Good to see you, {{ current_user.name }}.</h1><p class="muted">Small consistent steps create strong skills.</p></div><a class="btn btn-primary" href="{{ url_for('skills') }}">+ Add a skill</a></section>
+<div class="stats-grid">
+  <article class="stat-card"><span>Total skills</span><strong>{{ skills|length }}</strong><small>Skills you're tracking</small></article>
+  <article class="stat-card"><span>Total topics</span><strong>{{ topics_count }}</strong><small>Learning areas</small></article>
+  <article class="stat-card"><span>Total tasks</span><strong>{{ tasks_count }}</strong><small>Action items</small></article>
+  <article class="stat-card"><span>Completed</span><strong>{{ completed }}</strong><small>Tasks finished</small></article>
+  <article class="stat-card"><span>Pending</span><strong>{{ pending }}</strong><small>Tasks remaining</small></article>
+  <article class="stat-card danger-card"><span>Overdue</span><strong>{{ overdue }}</strong><small>Past due date</small></article>
+</div>
+<section class="section-head"><div><h2>Your skills</h2><p class="muted">Open a skill to add its topics.</p></div><a href="{{ url_for('skills') }}">Manage skills →</a></section>
+{% if skills %}<div class="skill-grid">{% for skill in skills %}<article class="skill-card"><div class="skill-card-top"><span class="chip">{{ skill.category }}</span><span class="status">{{ skill.status }}</span></div><h3>{{ skill.name }}</h3><p class="muted">{{ skill.description or 'Add a short description to define what you want to learn.' }}</p><div class="card-actions"><a class="btn btn-secondary" href="{{ url_for('topics', skill_id=skill.id) }}">Topics ({{ skill.topics|length }})</a><a class="text-link" href="{{ url_for('tasks', skill_id=skill.id) }}">View tasks →</a></div></article>{% endfor %}</div>{% else %}<div class="empty-state"><div class="empty-icon">✦</div><h3>Your learning plan starts here.</h3><p class="muted">Add Python, SQL, HTML, or another skill to begin tracking progress.</p><a class="btn btn-primary" href="{{ url_for('skills') }}">Create first skill</a></div>{% endif %}
+{% endblock %}

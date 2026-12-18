@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block title %}Login · SkillForge{% endblock %}{% block content %}
+<section class="auth-wrap"><div class="auth-card"><div class="eyebrow">PERSONAL LEARNING TRACKER</div><h1>Welcome back.</h1><p class="muted">Sign in to continue building your skills.</p>
+<form method="post">{{ form.hidden_tag() }}
+<label>{{ form.email.label }}{{ form.email(class_='input', placeholder='you@example.com') }}</label>{% for e in form.email.errors %}<small class="error">{{ e }}</small>{% endfor %}
+<label>{{ form.password.label }}{{ form.password(class_='input', placeholder='Your password') }}</label>{% for e in form.password.errors %}<small class="error">{{ e }}</small>{% endfor %}
+{{ form.submit(class_='btn btn-primary full') }}</form><p class="muted center">New to SkillForge? <a href="{{ url_for('register') }}">Create an account</a></p></div></section>{% endblock %}
