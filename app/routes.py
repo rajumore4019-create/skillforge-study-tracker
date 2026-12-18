@@ -1,7 +1,7 @@
 from datetime import date
 from flask import render_template, redirect, url_for, flash, request, abort, jsonify
 from flask_login import current_user, login_user, logout_user, login_required
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from app import db
 from app.models import User, Skill, Topic, Task
 from app.forms import RegisterForm, LoginForm, SkillForm, TopicForm, TaskForm
@@ -12,6 +12,8 @@ def register_routes(app):
     def health():
         try:
             db.session.execute(text("SELECT 1"))
+            if not inspect(db.engine).has_table("user"):
+                return jsonify({"status": "error", "database": "unmigrated"}), 503
             return jsonify({"status": "ok", "database": "connected"}), 200
         except Exception:
             app.logger.exception("Health check database probe failed")

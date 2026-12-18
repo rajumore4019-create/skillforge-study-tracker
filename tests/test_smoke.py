@@ -30,11 +30,39 @@ def test_health_endpoint_returns_200(tmp_path):
             "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'health.db'}",
         }
     )
+    with app.app_context():
+        db.create_all()
+
     client = app.test_client()
 
     response = client.get("/health")
     assert response.status_code == 200
     assert response.get_json() == {"status": "ok", "database": "connected"}
+
+
+def test_auto_migration_on_boot_enables_register_without_manual_steps(tmp_path, monkeypatch):
+    db_file = tmp_path / "auto_boot.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_file}")
+
+    app = create_app()
+    app.config["TESTING"] = True
+    app.config["WTF_CSRF_ENABLED"] = False
+
+    client = app.test_client()
+    assert client.get("/health").status_code == 200
+
+    res = client.post(
+        "/register",
+        data={
+            "name": "Boot User",
+            "email": "boot@example.com",
+            "password": "Password123!",
+            "confirm_password": "Password123!",
+        },
+        follow_redirects=True,
+    )
+    assert res.status_code == 200
+    assert b"Dashboard" in res.data
 
 
 def test_normalize_database_url_handles_postgres_and_malformed_values():

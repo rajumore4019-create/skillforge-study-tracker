@@ -1,17 +1,22 @@
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
 from flask import Flask
 from flask_login import LoginManager
-from flask_migrate import Migrate
+from flask_migrate import Migrate, stamp, upgrade
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
+from sqlalchemy import inspect, text
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import normalize_database_url
 
 load_dotenv()
+
+MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
+_POSTGRES_MIGRATION_LOCK_ID = 94827163
 
 db = SQLAlchemy()
 login_manager = LoginManager()
@@ -19,6 +24,42 @@ login_manager.login_view = "login"
 login_manager.login_message_category = "warning"
 csrf = CSRFProtect()
 migrate = Migrate()
+
+
+def ensure_database_schema(app: Flask) -> None:
+    """Safely apply pending Alembic migrations (or stamp existing tables) on startup.
+
+    Uses a PostgreSQL advisory lock so concurrent Gunicorn workers do not race.
+    """
+    if not MIGRATIONS_DIR.exists():
+        return
+
+    with app.app_context():
+        is_postgres = db.engine.dialect.name == "postgresql"
+        lock_conn = db.engine.connect() if is_postgres else None
+        try:
+            if lock_conn is not None:
+                lock_conn.execute(text(f"SELECT pg_advisory_lock({_POSTGRES_MIGRATION_LOCK_ID})"))
+                lock_conn.commit()
+
+            inspector = inspect(db.engine)
+            has_user_table = inspector.has_table("user")
+            has_alembic_table = inspector.has_table("alembic_version")
+            migrations_dir = str(MIGRATIONS_DIR)
+
+            if has_user_table and not has_alembic_table:
+                stamp(directory=migrations_dir)
+            else:
+                upgrade(directory=migrations_dir)
+        finally:
+            if lock_conn is not None:
+                try:
+                    lock_conn.execute(
+                        text(f"SELECT pg_advisory_unlock({_POSTGRES_MIGRATION_LOCK_ID})")
+                    )
+                    lock_conn.commit()
+                finally:
+                    lock_conn.close()
 
 
 def create_app(test_config=None):
@@ -49,5 +90,9 @@ def create_app(test_config=None):
     from app.routes import register_routes
 
     register_routes(app)
+
+    is_flask_db_cli = len(sys.argv) > 1 and "db" in sys.argv
+    if not app.testing and not is_flask_db_cli:
+        ensure_database_schema(app)
 
     return app
