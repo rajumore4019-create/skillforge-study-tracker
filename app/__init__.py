@@ -86,7 +86,7 @@ def create_app(test_config=None):
     csrf.init_app(app)
     migrate.init_app(app, db)
 
-    from app.models import Skill, Task, Topic, User  # noqa: F401
+    from app.models import Skill, Task, TaskCompletionLog, Topic, User  # noqa: F401
     from app.routes import register_routes
 
     register_routes(app)

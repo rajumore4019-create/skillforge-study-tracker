@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Edit Skill · SkillForge{% endblock %}
+{% block topbar_title %}Edit Skill{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <div class="eyebrow">Skill Library</div>
+    <h1>Edit {{ skill.name }}</h1>
+  </div>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('skills') }}">← Back to Skills</a>
+</section>
+
+<section class="panel" style="max-width:560px;">
+  <form method="post" class="form-stack">
+    {{ form.hidden_tag() }}
+    {% for field in [form.name, form.category, form.status, form.description] %}
+      <label class="field">{{ field.label.text }}
+        {{ field(class_='input textarea' if field.name == 'description' else 'input') }}
+        {% for e in field.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+    {% endfor %}
+    <div class="row-actions">
+      {{ form.submit(class_='btn btn-primary', value='Save Changes') }}
+      <a class="btn btn-ghost" href="{{ url_for('skills') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

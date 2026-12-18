@@ -1,4 +1,69 @@
-{% extends 'base.html' %}{% block title %}Topics · SkillForge{% endblock %}{% block content %}
-<div class="page-head"><div><div class="eyebrow">TOPIC TRACKER</div><h1>{{ skill.name }} topics</h1><p class="muted">Break this skill into smaller learning areas.</p></div><a href="{{ url_for('skills') }}" class="text-link">← Skills</a></div>
-<div class="two-col"><section class="panel"><h2>Add a topic</h2><form method="post">{{ form.hidden_tag() }}{% for field in [form.name, form.status, form.notes] %}<label>{{ field.label }}{{ field(class_='input' if field.name != 'notes' else 'input textarea') }}</label>{% for e in field.errors %}<small class="error">{{ e }}</small>{% endfor %}{% endfor %}{{ form.submit(class_='btn btn-primary') }}</form></section>
-<section class="panel"><h2>Topics <span class="count">{{ items|length }}</span></h2>{% if items %}<div class="list-stack">{% for topic in items %}<div class="list-row"><div><strong>{{ topic.name }}</strong><p class="muted">{{ topic.status }}</p><p class="muted">{{ topic.notes }}</p></div><form method="post" action="{{ url_for('delete_topic', topic_id=topic.id) }}" onsubmit="return confirm('Delete this topic? Its tasks will be kept without a topic.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger" type="submit">Delete</button></form></div>{% endfor %}</div>{% else %}<p class="muted">No topics added yet.</p>{% endif %}</section></div>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Topics · {{ skill.name }} · SkillForge{% endblock %}
+{% block topbar_title %}{{ skill.name }} · Topics{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <div class="eyebrow">Topic Tracker</div>
+    <h1>{{ skill.name }} topics</h1>
+    <p class="muted">Break this skill down into structured study areas.</p>
+  </div>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('skills') }}">← Back to Skills</a>
+</section>
+
+<div class="two-col">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Add a topic</h2>
+    </div>
+    <form method="post" class="form-stack">
+      {{ form.hidden_tag() }}
+      {% for field in [form.name, form.status, form.notes] %}
+        <label class="field">{{ field.label.text }}
+          {{ field(class_='input textarea' if field.name == 'notes' else 'input') }}
+          {% for e in field.errors %}<small class="error">{{ e }}</small>{% endfor %}
+        </label>
+      {% endfor %}
+      {{ form.submit(class_='btn btn-primary full', value='Add Topic') }}
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Topics</h2>
+      <span class="badge badge-primary">{{ items|length }} total</span>
+    </div>
+    {% if items %}
+      <div class="list-stack">
+        {% for topic in items %}
+          <div class="list-row">
+            <div class="list-row-main">
+              <div class="list-row-title">{{ topic.name }}</div>
+              <div class="row-actions" style="margin-top:5px;">
+                <span class="badge">{{ topic.status }}</span>
+                <span class="muted" style="font-size:12px;">{{ topic.tasks|length }} linked tasks</span>
+              </div>
+              {% if topic.notes %}
+                <p class="muted" style="font-size:12.5px; margin-top:6px;">{{ topic.notes }}</p>
+              {% endif %}
+            </div>
+            <div class="row-actions">
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_topic', topic_id=topic.id) }}">Edit</a>
+              <form method="post" action="{{ url_for('delete_topic', topic_id=topic.id) }}" onsubmit="return confirm('Delete this topic? Its tasks will stay intact.');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No topics yet</h3>
+        <p>Add topics under {{ skill.name }} to organize your study tasks.</p>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

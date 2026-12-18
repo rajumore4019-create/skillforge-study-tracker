@@ -149,4 +149,4 @@ def test_core_auth_and_study_crud_flow(tmp_path):
 
     res = client.post("/logout", follow_redirects=True)
     assert res.status_code == 200
-    assert b"Log in" in res.data
+    assert b"Log in to SkillForge" in res.data

@@ -1,21 +1,172 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}SkillForge{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold' font-size='18'%3ES%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('login') }}"><span class="brand-mark">S</span> SkillForge</a>
-    {% if current_user.is_authenticated %}
-    <nav><a href="{{ url_for('dashboard') }}">Dashboard</a><a href="{{ url_for('skills') }}">Skills</a><a href="{{ url_for('tasks') }}">Tasks</a></nav>
-    <div class="user-area"><span>{{ current_user.name }}</span><form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost" type="submit">Log out</button></form></div>
-    {% endif %}
+{% if current_user.is_authenticated %}
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-head">
+        <a class="brand" href="{{ url_for('dashboard') }}">
+          <span class="brand-mark">S</span>
+          <span>SkillForge</span>
+        </a>
+        <button class="sidebar-close" id="navClose" type="button" aria-label="Close navigation menu">✕</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a class="nav-item {% if request.endpoint in ['skills', 'edit_skill', 'topics', 'edit_topic'] %}active{% endif %}" href="{{ url_for('skills') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          <span>Skills</span>
+        </a>
+        <a class="nav-item {% if request.endpoint in ['tasks', 'edit_task'] %}active{% endif %}" href="{{ url_for('tasks') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Tasks</span>
+        </a>
+        <a class="nav-item {% if request.endpoint == 'history' %}active{% endif %}" href="{{ url_for('history') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          <span>Learning History</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="user-pill">
+          <div class="user-avatar">{{ current_user.name[:1]|upper }}</div>
+          <div class="user-meta">
+            <strong>{{ current_user.name }}</strong>
+            <span>{{ current_user.email }}</span>
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-ghost full" type="submit">Log out</button>
+        </form>
+      </div>
+    </aside>
+
+    <div class="backdrop" id="navBackdrop"></div>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-btn" id="navOpen" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <span class="topbar-title">{% block topbar_title %}Study Workspace{% endblock %}</span>
+        </div>
+        <div class="topbar-actions">
+          {% block topbar_action %}
+            <a class="btn btn-primary btn-sm" href="{{ url_for('tasks') }}">+ New Task</a>
+          {% endblock %}
+        </div>
+      </header>
+
+      <main class="content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="alerts" role="status">
+              {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="footer">SkillForge Study Tracker · Focused daily learning &amp; progress analytics</footer>
+    </div>
+  </div>
+{% else %}
+  <header class="public-header">
+    <a class="brand" href="{{ url_for('login') }}">
+      <span class="brand-mark">S</span>
+      <span>SkillForge</span>
+    </a>
   </header>
-  <main class="container">
-    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="alerts">{% for category, message in messages %}<div class="alert alert-{{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
-    {% block content %}{% endblock %}
+  <main class="public-main">
+    <div style="width: 100%; display: grid; place-items: center;">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="alerts" style="width: min(100%, 420px);">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block public_content %}{% endblock %}
+    </div>
   </main>
-  <footer>SkillForge · Build skills one focused step at a time</footer>
-</body></html>
+  <footer class="footer">SkillForge Study Tracker · Focused daily learning &amp; progress analytics</footer>
+{% endif %}
+
+<script>
+(function () {
+  var sidebar = document.getElementById('sidebar');
+  var backdrop = document.getElementById('navBackdrop');
+  var openBtn = document.getElementById('navOpen');
+  var closeBtn = document.getElementById('navClose');
+
+  function setDrawer(open) {
+    if (!sidebar || !backdrop || !openBtn) return;
+    sidebar.classList.toggle('open', open);
+    backdrop.classList.toggle('open', open);
+    openBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  if (openBtn) openBtn.addEventListener('click', function () { setDrawer(true); });
+  if (closeBtn) closeBtn.addEventListener('click', function () { setDrawer(false); });
+  if (backdrop) backdrop.addEventListener('click', function () { setDrawer(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') setDrawer(false);
+  });
+
+  // Format UTC timestamps cleanly in user's local timezone
+  document.querySelectorAll('[data-utc]').forEach(function (el) {
+    var raw = el.getAttribute('data-utc');
+    var mode = el.getAttribute('data-format') || 'datetime';
+    if (!raw) return;
+    var d = new Date(raw);
+    if (isNaN(d.getTime())) return;
+    if (mode === 'date') {
+      el.textContent = d.toLocaleDateString(undefined, { day: '2-digit', month: 'long', year: 'numeric' });
+    } else if (mode === 'time') {
+      el.textContent = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    } else {
+      el.textContent = d.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+  });
+
+  // Live elapsed timer badge for active learning sessions
+  function updateTimers() {
+    var now = Date.now();
+    document.querySelectorAll('[data-started-utc]').forEach(function (el) {
+      var raw = el.getAttribute('data-started-utc');
+      if (!raw) return;
+      var started = Date.parse(raw);
+      if (isNaN(started)) return;
+      var secs = Math.max(0, Math.floor((now - started) / 1000));
+      var h = Math.floor(secs / 3600);
+      var m = Math.floor((secs % 3600) / 60);
+      var s = secs % 60;
+      el.textContent = h > 0 ? (h + 'h ' + m + 'm') : (m + 'm ' + (s < 10 ? '0' : '') + s + 's');
+    });
+  }
+  if (document.querySelector('[data-started-utc]')) {
+    updateTimers();
+    setInterval(updateTimers, 1000);
+  }
+})();
+</script>
+</body>
+</html>

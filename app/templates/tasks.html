@@ -1,6 +1,160 @@
-{% extends 'base.html' %}{% block title %}Tasks · SkillForge{% endblock %}{% block content %}
-<div class="page-head"><div><div class="eyebrow">ACTION PLAN</div><h1>Tasks</h1><p class="muted">Turn learning goals into concrete actions.</p></div><a href="{{ url_for('dashboard') }}" class="text-link">← Dashboard</a></div>
-{% if skills %}<div class="panel task-create"><form method="post" class="task-form">{{ form.hidden_tag() }}<label>Skill<select class="input" name="skill_id" onchange="window.location='{{ url_for('tasks') }}?skill_id='+this.value">{% for skill in skills %}<option value="{{ skill.id }}" {% if selected_skill and selected_skill.id == skill.id %}selected{% endif %}>{{ skill.name }}</option>{% endfor %}</select></label>
-<label>{{ form.title.label }}{{ form.title(class_='input', placeholder='e.g. Practice Python loops') }}</label><label>{{ form.topic_id.label }}{{ form.topic_id(class_='input') }}</label><label>{{ form.due_date.label }}{{ form.due_date(class_='input') }}</label><label>{{ form.priority.label }}{{ form.priority(class_='input') }}</label>{{ form.submit(class_='btn btn-primary') }}</form></div>
-<section class="panel"><h2>{{ selected_skill.name if selected_skill else 'Tasks' }} task list</h2>{% if items %}<div class="table-wrap"><table><thead><tr><th>Task</th><th>Topic</th><th>Due date</th><th>Priority</th><th>Status</th><th>Actions</th></tr></thead><tbody>{% for task in items %}<tr><td>{{ task.title }}</td><td>{{ task.topic.name if task.topic else '—' }}</td><td>{{ task.due_date.strftime('%d %b %Y') if task.due_date else '—' }}</td><td><span class="priority priority-{{ task.priority|lower }}">{{ task.priority }}</span></td><td>{{ task.status }}</td><td class="actions"><form method="post" action="{{ url_for('complete_task', task_id=task.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-secondary" type="submit">{% if task.status == 'Completed' %}Reopen{% else %}Complete{% endif %}</button></form><form method="post" action="{{ url_for('delete_task', task_id=task.id) }}" onsubmit="return confirm('Delete this task?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger" type="submit">×</button></form></td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="muted">No tasks for this skill yet. Add one above.</p>{% endif %}</section>
-{% else %}<div class="empty-state"><h3>Create a skill first.</h3><a class="btn btn-primary" href="{{ url_for('skills') }}">Go to skills</a></div>{% endif %}{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Tasks · SkillForge{% endblock %}
+{% block topbar_title %}Tasks{% endblock %}
+{% block topbar_action %}
+  <a class="btn btn-primary btn-sm" href="{{ url_for('history') }}">Learning History</a>
+{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <div class="eyebrow">Action Plan</div>
+    <h1>Study Tasks</h1>
+    <p class="muted">Start a learning timer before studying, or check off a task to automatically save completion history.</p>
+  </div>
+</section>
+
+{% if skills %}
+  <section class="panel" style="margin-bottom:18px;">
+    <form method="post" class="task-form-grid">
+      {{ form.hidden_tag() }}
+      <label class="field">Skill
+        <select class="input" name="skill_id" onchange="window.location='{{ url_for('tasks') }}?skill_id='+this.value+'&status={{ status_filter }}'">
+          {% for skill in skills %}
+            <option value="{{ skill.id }}" {% if selected_skill and selected_skill.id == skill.id %}selected{% endif %}>{{ skill.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="field">{{ form.title.label.text }}
+        {{ form.title(class_='input', placeholder='e.g. Learn Python Loops') }}
+        {% for e in form.title.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+
+      <label class="field">{{ form.topic_id.label.text }}
+        {{ form.topic_id(class_='input') }}
+      </label>
+
+      <label class="field">{{ form.due_date.label.text }}
+        {{ form.due_date(class_='input') }}
+      </label>
+
+      <label class="field">{{ form.priority.label.text }}
+        {{ form.priority(class_='input') }}
+      </label>
+
+      {{ form.submit(class_='btn btn-primary', value='Add Task') }}
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="filter-bar">
+      <h2>{{ selected_skill.name if selected_skill else 'All' }} Tasks ({{ items|length }})</h2>
+      <div class="tab-group" role="tablist" aria-label="Filter tasks by status">
+        <a class="tab-link {% if status_filter == 'all' %}active{% endif %}"
+           href="{{ url_for('tasks', skill_id=selected_skill.id if selected_skill else None, status='all') }}">All</a>
+        <a class="tab-link {% if status_filter == 'pending' %}active{% endif %}"
+           href="{{ url_for('tasks', skill_id=selected_skill.id if selected_skill else None, status='pending') }}">Pending</a>
+        <a class="tab-link {% if status_filter == 'completed' %}active{% endif %}"
+           href="{{ url_for('tasks', skill_id=selected_skill.id if selected_skill else None, status='completed') }}">Completed</a>
+      </div>
+    </div>
+
+    {% if items %}
+      <div class="table-wrap">
+        <table class="resp-table">
+          <thead>
+            <tr>
+              <th>Done</th>
+              <th>Task</th>
+              <th>Topic</th>
+              <th>Due Date</th>
+              <th>Priority</th>
+              <th>Status / Completion</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for task in items %}
+              <tr>
+                <td data-label="Done">
+                  <form class="inline-form" method="post" action="{{ url_for('complete_task', task_id=task.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ url_for('tasks', skill_id=task.skill_id, status=status_filter) }}">
+                    <button class="check-btn {% if task.status == 'Completed' %}checked{% endif %}"
+                            type="submit"
+                            aria-label="{% if task.status == 'Completed' %}Reopen{% else %}Complete{% endif %} {{ task.title }}"
+                            title="{% if task.status == 'Completed' %}Uncheck to reopen{% else %}Check to complete{% endif %}">
+                      {% if task.status == 'Completed' %}✓{% endif %}
+                    </button>
+                  </form>
+                </td>
+                <td data-label="Task">
+                  <strong class="{% if task.status == 'Completed' %}task-done-text{% endif %}">{{ task.title }}</strong>
+                </td>
+                <td data-label="Topic">{{ task.topic.name if task.topic else '—' }}</td>
+                <td data-label="Due Date">{{ task.due_date.strftime('%d %b %Y') if task.due_date else '—' }}</td>
+                <td data-label="Priority">
+                  <span class="badge {% if task.priority in ['Critical', 'High'] %}badge-danger{% elif task.priority == 'Low' %}badge-success{% endif %}">{{ task.priority }}</span>
+                </td>
+                <td data-label="Status">
+                  {% if task.status == 'Completed' %}
+                    <span class="badge badge-success">Completed</span>
+                    {% if task.completed_at %}
+                      <div class="muted" style="font-size:11.5px; margin-top:4px;">
+                        <span data-utc="{{ ensure_utc(task.completed_at).isoformat() }}" data-format="datetime">
+                          {{ ensure_utc(task.completed_at).strftime('%d %b %Y %H:%M UTC') }}
+                        </span>
+                        · {{ format_duration(task.duration_seconds) }}
+                      </div>
+                    {% endif %}
+                  {% elif task.started_at %}
+                    <span class="badge badge-warning live-timer" data-started-utc="{{ ensure_utc(task.started_at).isoformat() }}">Timer active</span>
+                  {% else %}
+                    <span class="badge">{{ task.status }}</span>
+                  {% endif %}
+                </td>
+                <td data-label="Actions">
+                  <div class="row-actions">
+                    {% if task.status != 'Completed' and not task.started_at %}
+                      <form class="inline-form" method="post" action="{{ url_for('start_task', task_id=task.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next" value="{{ url_for('tasks', skill_id=task.skill_id, status=status_filter) }}">
+                        <button class="btn btn-secondary btn-sm" type="submit">Start Timer</button>
+                      </form>
+                    {% endif %}
+                    <form class="inline-form" method="post" action="{{ url_for('complete_task', task_id=task.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="next" value="{{ url_for('tasks', skill_id=task.skill_id, status=status_filter) }}">
+                      <button class="btn {% if task.status == 'Completed' %}btn-ghost{% else %}btn-success{% endif %} btn-sm" type="submit">
+                        {% if task.status == 'Completed' %}Reopen{% else %}Complete{% endif %}
+                      </button>
+                    </form>
+                    <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_task', task_id=task.id) }}">Edit</a>
+                    <form class="inline-form" method="post" action="{{ url_for('delete_task', task_id=task.id) }}" onsubmit="return confirm('Delete this task?');">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="next" value="{{ url_for('tasks', skill_id=task.skill_id, status=status_filter) }}">
+                      <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No tasks match this view</h3>
+        <p>Add a new task above or switch filters to review completed tasks.</p>
+      </div>
+    {% endif %}
+  </section>
+{% else %}
+  <div class="empty-state">
+    <h3>Create a skill first</h3>
+    <p>Tasks belong to a learning skill. Create a skill before adding your study tasks.</p>
+    <a class="btn btn-primary" href="{{ url_for('skills') }}">Go to Skills</a>
+  </div>
+{% endif %}
+{% endblock %}

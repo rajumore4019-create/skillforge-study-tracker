@@ -1,13 +1,204 @@
-{% extends 'base.html' %}{% block title %}Dashboard · SkillForge{% endblock %}{% block content %}
-<section class="page-head"><div><div class="eyebrow">YOUR LEARNING WORKSPACE</div><h1>Good to see you, {{ current_user.name }}.</h1><p class="muted">Small consistent steps create strong skills.</p></div><a class="btn btn-primary" href="{{ url_for('skills') }}">+ Add a skill</a></section>
-<div class="stats-grid">
-  <article class="stat-card"><span>Total skills</span><strong>{{ skills|length }}</strong><small>Skills you're tracking</small></article>
-  <article class="stat-card"><span>Total topics</span><strong>{{ topics_count }}</strong><small>Learning areas</small></article>
-  <article class="stat-card"><span>Total tasks</span><strong>{{ tasks_count }}</strong><small>Action items</small></article>
-  <article class="stat-card"><span>Completed</span><strong>{{ completed }}</strong><small>Tasks finished</small></article>
-  <article class="stat-card"><span>Pending</span><strong>{{ pending }}</strong><small>Tasks remaining</small></article>
-  <article class="stat-card danger-card"><span>Overdue</span><strong>{{ overdue }}</strong><small>Past due date</small></article>
-</div>
-<section class="section-head"><div><h2>Your skills</h2><p class="muted">Open a skill to add its topics.</p></div><a href="{{ url_for('skills') }}">Manage skills →</a></section>
-{% if skills %}<div class="skill-grid">{% for skill in skills %}<article class="skill-card"><div class="skill-card-top"><span class="chip">{{ skill.category }}</span><span class="status">{{ skill.status }}</span></div><h3>{{ skill.name }}</h3><p class="muted">{{ skill.description or 'Add a short description to define what you want to learn.' }}</p><div class="card-actions"><a class="btn btn-secondary" href="{{ url_for('topics', skill_id=skill.id) }}">Topics ({{ skill.topics|length }})</a><a class="text-link" href="{{ url_for('tasks', skill_id=skill.id) }}">View tasks →</a></div></article>{% endfor %}</div>{% else %}<div class="empty-state"><div class="empty-icon">✦</div><h3>Your learning plan starts here.</h3><p class="muted">Add Python, SQL, HTML, or another skill to begin tracking progress.</p><a class="btn btn-primary" href="{{ url_for('skills') }}">Create first skill</a></div>{% endif %}
+{% extends 'base.html' %}
+{% block title %}Dashboard · SkillForge{% endblock %}
+{% block topbar_title %}Dashboard{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <div class="eyebrow">Overview</div>
+    <h1>Welcome back, {{ current_user.name }}</h1>
+    <p class="muted">Track your daily momentum, learning hours, and upcoming study milestones.</p>
+  </div>
+</section>
+
+<!-- 5 Core KPI Cards -->
+<section class="kpi-grid" aria-label="Study Metrics">
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span>Total Learning Hours</span>
+      <span class="kpi-icon">⏱</span>
+    </div>
+    <div class="kpi-value">{{ total_learning_hours }}h</div>
+    <div class="kpi-sub">{{ total_learning_label }} tracked total</div>
+  </article>
+
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span>Total Skills</span>
+      <span class="kpi-icon">◈</span>
+    </div>
+    <div class="kpi-value">{{ total_skills }}</div>
+    <div class="kpi-sub">Active learning tracks</div>
+  </article>
+
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span>Total Topics</span>
+      <span class="kpi-icon">▤</span>
+    </div>
+    <div class="kpi-value">{{ total_topics }}</div>
+    <div class="kpi-sub">Structured study areas</div>
+  </article>
+
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span>Completed Tasks</span>
+      <span class="kpi-icon">✓</span>
+    </div>
+    <div class="kpi-value">{{ completed_tasks }}</div>
+    <div class="kpi-sub">{{ completion_pct }}% overall completion</div>
+  </article>
+
+  <article class="kpi-card {% if overdue_tasks > 0 %}kpi-warn{% endif %}">
+    <div class="kpi-top">
+      <span>Pending Tasks</span>
+      <span class="kpi-icon">◷</span>
+    </div>
+    <div class="kpi-value">{{ pending_tasks }}</div>
+    <div class="kpi-sub">{% if overdue_tasks > 0 %}{{ overdue_tasks }} overdue{% else %}On schedule{% endif %}</div>
+  </article>
+</section>
+
+<!-- Progress & Weekly Activity Analytics -->
+<section class="analytics-grid" aria-label="Progress and Activity">
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Overall Completion</h2>
+      <span class="badge badge-success">{{ completed_tasks }} / {{ total_tasks }} tasks</span>
+    </div>
+    {% set circumference = 251.2 %}
+    {% set dash_offset = circumference - (circumference * completion_pct / 100) %}
+    <div class="ring-wrap">
+      <svg class="ring-svg" viewBox="0 0 96 96" aria-hidden="true">
+        <circle class="ring-bg" cx="48" cy="48" r="40"/>
+        <circle class="ring-fill" cx="48" cy="48" r="40"
+                stroke-dasharray="{{ circumference }}"
+                stroke-dashoffset="{{ '%.2f'|format(dash_offset) }}"/>
+      </svg>
+      <div class="ring-stat">
+        <strong>{{ completion_pct }}%</strong>
+        <p class="muted">{{ pending_tasks }} tasks remaining across {{ total_skills }} skills.</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Daily Learning Progress</h2>
+      <span class="badge badge-primary">{{ completed_today }} done today</span>
+    </div>
+    <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px;">
+      <strong style="font-family:'Space Grotesk',sans-serif; font-size:26px;">{{ daily_pct }}%</strong>
+      <span class="muted" style="font-size:12.5px;">Time today: {{ tracked_today_label }}</span>
+    </div>
+    <div class="progress-track" role="progressbar" aria-valuenow="{{ daily_pct }}" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-fill" style="width: {{ daily_pct }}%;"></div>
+    </div>
+    <p class="muted" style="font-size:12.5px;">
+      {{ completed_today }} completed today · {{ due_today_or_overdue }} due today or overdue
+    </p>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Weekly Learning Activity</h2>
+      <span class="badge">{{ weekly_total_completed }} in 7d</span>
+    </div>
+    <div class="week-chart" aria-label="7-day task completion chart">
+      {% for day in weekly_activity %}
+        <div class="week-col {% if day.is_today %}today{% endif %}" title="{{ day.date_short }}: {{ day.completed_count }} tasks ({{ day.duration_label }})">
+          <span class="week-count">{{ day.completed_count }}</span>
+          <div class="week-bar-slot">
+            <div class="week-bar" style="height: {{ day.bar_pct }}%;"></div>
+          </div>
+          <span class="week-label">{{ day.label }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </article>
+</section>
+
+<!-- Upcoming & Recent Completed Tasks -->
+<section class="split-grid">
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Upcoming Learning Tasks</h2>
+      <a class="text-link" href="{{ url_for('tasks') }}">Manage tasks →</a>
+    </div>
+    {% if upcoming_tasks %}
+      <div class="list-stack">
+        {% for task in upcoming_tasks %}
+          <div class="list-row">
+            <form class="inline-form" method="post" action="{{ url_for('complete_task', task_id=task.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+              <button class="check-btn" type="submit" title="Mark completed" aria-label="Complete {{ task.title }}"></button>
+            </form>
+            <div class="list-row-main">
+              <div class="list-row-title">{{ task.title }}</div>
+              <div class="row-actions" style="margin-top:4px;">
+                <span class="badge badge-primary">{{ task.skill.name }}</span>
+                <span class="badge {% if task.priority in ['Critical', 'High'] %}badge-danger{% elif task.priority == 'Low' %}badge-success{% endif %}">{{ task.priority }}</span>
+                {% if task.due_date %}
+                  <span class="muted" style="font-size:12px;">Due {{ task.due_date.strftime('%d %b %Y') }}</span>
+                {% endif %}
+                {% if task.started_at %}
+                  <span class="badge badge-warning live-timer" data-started-utc="{{ ensure_utc(task.started_at).isoformat() }}">Active</span>
+                {% endif %}
+              </div>
+            </div>
+            <div class="row-actions">
+              {% if not task.started_at %}
+                <form class="inline-form" method="post" action="{{ url_for('start_task', task_id=task.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+                  <button class="btn btn-secondary btn-sm" type="submit">Start</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No pending tasks</h3>
+        <p>Create a skill and add tasks to start building daily momentum.</p>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('tasks') }}">Add first task</a>
+      </div>
+    {% endif %}
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Recent Completed Tasks</h2>
+      <a class="text-link" href="{{ url_for('history') }}">Learning History →</a>
+    </div>
+    {% if recent_completed %}
+      <div class="list-stack">
+        {% for entry in recent_completed %}
+          <div class="list-row">
+            <div class="list-row-main">
+              <div class="list-row-title">{{ entry.task_title }}</div>
+              <div class="row-actions" style="margin-top:4px;">
+                <span class="badge badge-success">{{ entry.skill_name }}</span>
+                <span class="muted" style="font-size:12px;" data-utc="{{ ensure_utc(entry.completed_at).isoformat() }}" data-format="datetime">
+                  {{ ensure_utc(entry.completed_at).strftime('%d %b %Y %H:%M UTC') }}
+                </span>
+                {% if entry.is_reopened %}
+                  <span class="badge badge-warning">Reopened later</span>
+                {% endif %}
+              </div>
+            </div>
+            <span class="badge">{{ format_duration(entry.duration_seconds) }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No completed tasks yet</h3>
+        <p>Check off any task to automatically record your completion date, time, and duration.</p>
+      </div>
+    {% endif %}
+  </article>
+</section>
 {% endblock %}

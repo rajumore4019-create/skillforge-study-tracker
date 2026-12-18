@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}Learning History · SkillForge{% endblock %}
+{% block topbar_title %}Learning History{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <div class="eyebrow">Completion Audit Log</div>
+    <h1>Learning History</h1>
+    <p class="muted">Permanent log of completed tasks, timestamps, and actual tracked durations.</p>
+  </div>
+</section>
+
+<section class="kpi-grid kpi-grid-3">
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Completed Sessions</span><span class="kpi-icon">✓</span></div>
+    <div class="kpi-value">{{ total_sessions }}</div>
+    <div class="kpi-sub">Preserved completion records</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Timed Sessions</span><span class="kpi-icon">⏱</span></div>
+    <div class="kpi-value">{{ timed_sessions }}</div>
+    <div class="kpi-sub">Completed using Start Timer</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Total Tracked Time</span><span class="kpi-icon">⌛</span></div>
+    <div class="kpi-value">{{ total_tracked_label }}</div>
+    <div class="kpi-sub">Actual recorded study time</div>
+  </article>
+</section>
+
+<section class="panel">
+  <div class="filter-bar">
+    <h2>Completed Task Records</h2>
+    {% if skills %}
+      <form method="get" class="inline-form">
+        <select class="input" name="skill_id" onchange="this.form.submit()" aria-label="Filter history by skill" style="margin:0; min-height:36px;">
+          <option value="">All Skills</option>
+          {% for s in skills %}
+            <option value="{{ s.id }}" {% if selected_skill_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if logs %}
+    <div class="table-wrap">
+      <table class="resp-table">
+        <thead>
+          <tr>
+            <th>Completed Task</th>
+            <th>Skill / Subject</th>
+            <th>Completion Date</th>
+            <th>Completion Time</th>
+            <th>Learning Duration</th>
+            <th>Record State</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in logs %}
+            <tr>
+              <td data-label="Task"><strong>{{ entry.task_title }}</strong></td>
+              <td data-label="Skill"><span class="badge badge-primary">{{ entry.skill_name }}</span></td>
+              <td data-label="Date">
+                <span data-utc="{{ ensure_utc(entry.completed_at).isoformat() }}" data-format="date">
+                  {{ ensure_utc(entry.completed_at).strftime('%d %B %Y') }}
+                </span>
+              </td>
+              <td data-label="Time">
+                <span data-utc="{{ ensure_utc(entry.completed_at).isoformat() }}" data-format="time">
+                  {{ ensure_utc(entry.completed_at).strftime('%H:%M UTC') }}
+                </span>
+              </td>
+              <td data-label="Duration">
+                <span class="badge {% if entry.duration_seconds is not none %}badge-success{% endif %}">
+                  {{ format_duration(entry.duration_seconds) }}
+                </span>
+              </td>
+              <td data-label="State">
+                {% if entry.is_reopened %}
+                  <span class="badge badge-warning">Reopened Later</span>
+                {% else %}
+                  <span class="badge badge-success">Completed</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h3>No learning history yet</h3>
+      <p>Complete your first task on the Tasks or Dashboard page to record your learning timeline.</p>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('tasks') }}">Go to Tasks</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,6 +1,24 @@
-{% extends 'base.html' %}{% block title %}Login · SkillForge{% endblock %}{% block content %}
-<section class="auth-wrap"><div class="auth-card"><div class="eyebrow">PERSONAL LEARNING TRACKER</div><h1>Welcome back.</h1><p class="muted">Sign in to continue building your skills.</p>
-<form method="post">{{ form.hidden_tag() }}
-<label>{{ form.email.label }}{{ form.email(class_='input', placeholder='you@example.com') }}</label>{% for e in form.email.errors %}<small class="error">{{ e }}</small>{% endfor %}
-<label>{{ form.password.label }}{{ form.password(class_='input', placeholder='Your password') }}</label>{% for e in form.password.errors %}<small class="error">{{ e }}</small>{% endfor %}
-{{ form.submit(class_='btn btn-primary full') }}</form><p class="muted center">New to SkillForge? <a href="{{ url_for('register') }}">Create an account</a></p></div></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Log in · SkillForge{% endblock %}
+{% block public_content %}
+<section class="auth-card">
+  <div class="eyebrow">Welcome back</div>
+  <h1>Log in to SkillForge</h1>
+  <p class="muted">Continue tracking your skills, tasks, and learning progress.</p>
+
+  <form method="post" class="form-stack" style="margin-top:22px;">
+    {{ form.hidden_tag() }}
+    <label class="field">{{ form.email.label.text }}
+      {{ form.email(class_='input', placeholder='you@example.com') }}
+      {% for e in form.email.errors %}<small class="error">{{ e }}</small>{% endfor %}
+    </label>
+    <label class="field">{{ form.password.label.text }}
+      {{ form.password(class_='input', placeholder='Your password') }}
+      {% for e in form.password.errors %}<small class="error">{{ e }}</small>{% endfor %}
+    </label>
+    {{ form.submit(class_='btn btn-primary full') }}
+  </form>
+
+  <p class="auth-footer">New to SkillForge? <a class="text-link" href="{{ url_for('register') }}">Create an account</a></p>
+</section>
+{% endblock %}
