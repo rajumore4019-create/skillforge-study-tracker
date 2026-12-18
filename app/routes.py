@@ -1,13 +1,22 @@
 from datetime import date
-from flask import render_template, redirect, url_for, flash, request, abort
+from flask import render_template, redirect, url_for, flash, request, abort, jsonify
 from flask_login import current_user, login_user, logout_user, login_required
-from sqlalchemy import func
+from sqlalchemy import text
 from app import db
 from app.models import User, Skill, Topic, Task
 from app.forms import RegisterForm, LoginForm, SkillForm, TopicForm, TaskForm
 
 
 def register_routes(app):
+    @app.route("/health")
+    def health():
+        try:
+            db.session.execute(text("SELECT 1"))
+            return jsonify({"status": "ok", "database": "connected"}), 200
+        except Exception:
+            app.logger.exception("Health check database probe failed")
+            return jsonify({"status": "error", "database": "unavailable"}), 503
+
     @app.route("/")
     def index():
         return redirect(url_for("dashboard") if current_user.is_authenticated else url_for("login"))

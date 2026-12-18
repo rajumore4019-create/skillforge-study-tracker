@@ -1,20 +1,47 @@
+from __future__ import annotations
+
 import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 
+
+def default_sqlite_url() -> str:
+    """Return the local SQLite database URI fallback."""
+    return f"sqlite:///{BASE_DIR / 'instance' / 'skillforge.db'}"
+
+
+def normalize_database_url(raw_url: str | None) -> str:
+    """Normalize DATABASE_URL for SQLAlchemy and psycopg 3.
+
+    Handles empty/whitespace strings, surrounding quotes, accidental `psql ` prefixes,
+    and `postgres://`, `postgresql://`, or `postgresql+psycopg2://` schemes.
+    """
+    cleaned = (raw_url or "").strip()
+
+    if cleaned.lower().startswith("psql "):
+        cleaned = cleaned[5:].strip()
+
+    while len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in ("'", '"'):
+        cleaned = cleaned[1:-1].strip()
+
+    if not cleaned:
+        return default_sqlite_url()
+
+    for legacy_prefix in ("postgres://", "postgresql://", "postgresql+psycopg2://"):
+        if cleaned.startswith(legacy_prefix):
+            return "postgresql+psycopg://" + cleaned[len(legacy_prefix) :]
+
+    return cleaned
+
+
 class Config:
-    SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-this-secret")
+    SECRET_KEY = (os.getenv("SECRET_KEY") or "").strip() or "dev-only-change-this-secret"
     DEBUG = os.getenv("FLASK_DEBUG", "0") == "1"
-    database_url = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'instance' / 'skillforge.db'}")
-
-    if database_url.startswith("postgres://"):
-        database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
-    elif database_url.startswith("postgresql://"):
-        database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
-
-    SQLALCHEMY_DATABASE_URI = database_url
+    SQLALCHEMY_DATABASE_URI = normalize_database_url(os.getenv("DATABASE_URL"))
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "0") == "1"
     WTF_CSRF_TIME_LIMIT = 3600

@@ -1,13 +1,13 @@
-# Starter placeholder: configure a PostgreSQL database and environment variables
-# in Render before deploying. A separate worker is required for scheduled reminders.
 services:
   - type: web
     name: skillforge-study-tracker
     runtime: python
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn wsgi:app
-    healthCheckPath: /
+    startCommand: flask --app wsgi:app db upgrade && gunicorn wsgi:app --bind 0.0.0.0:${PORT:-10000}
+    healthCheckPath: /health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
@@ -16,5 +16,8 @@ services:
           property: connectionString
       - key: FLASK_DEBUG
         value: "0"
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
 databases:
   - name: skillforge-db
+    plan: free
