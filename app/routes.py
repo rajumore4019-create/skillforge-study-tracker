@@ -7,6 +7,7 @@ from flask import abort, flash, jsonify, redirect, render_template, request, ses
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import inspect, text
 
+from config import get_raw_database_url_from_env
 from app import db
 from app.forms import (
     ChangePasswordForm,
@@ -131,6 +132,7 @@ def register_routes(app):
                         "status": "ok",
                         "database": "connected",
                         "engine": db.engine.dialect.name,
+                        "env_var_present": bool(get_raw_database_url_from_env()),
                     }
                 ),
                 200,

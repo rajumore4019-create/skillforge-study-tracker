@@ -11,7 +11,7 @@ from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import inspect, text
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from config import normalize_database_url
+from config import get_raw_database_url_from_env, normalize_database_url
 
 load_dotenv()
 
@@ -67,13 +67,14 @@ def create_app(test_config=None):
     app.config.from_object("config.Config")
 
     # Resolve runtime environment variables cleanly even if set after module import.
+    raw_db_url = get_raw_database_url_from_env()
     app.config["SECRET_KEY"] = (os.getenv("SECRET_KEY") or "").strip() or app.config["SECRET_KEY"]
-    app.config["SQLALCHEMY_DATABASE_URI"] = normalize_database_url(os.getenv("DATABASE_URL"))
+    app.config["SQLALCHEMY_DATABASE_URI"] = normalize_database_url(raw_db_url)
 
     if test_config:
         app.config.update(test_config)
 
-    if os.getenv("RENDER") and not (os.getenv("DATABASE_URL") or "").strip():
+    if os.getenv("RENDER") and not raw_db_url:
         app.logger.warning(
             "DATABASE_URL is empty or unset in Render; falling back to local SQLite."
         )

@@ -35,6 +35,16 @@ def test_normalize_database_url_variants():
     assert normalize_database_url(f"psql '{expected}'") == expected
 
 
+def test_alternative_postgres_env_vars_are_detected(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("POSTGRES_URL", "postgres://u:p@db.internal:5432/skillforge")
+    app = create_app({"TESTING": True})
+    assert (
+        app.config["SQLALCHEMY_DATABASE_URI"]
+        == "postgresql+psycopg://u:p@db.internal:5432/skillforge"
+    )
+
+
 def test_health_reports_503_when_database_not_migrated(tmp_path):
     app = create_app(
         {

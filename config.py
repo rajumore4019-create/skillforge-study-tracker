@@ -6,10 +6,27 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 
+DATABASE_ENV_KEYS: tuple[str, ...] = (
+    "DATABASE_URL",
+    "INTERNAL_DATABASE_URL",
+    "POSTGRES_URL",
+    "POSTGRESQL_URL",
+    "DATABASE_URI",
+)
+
 
 def default_sqlite_url() -> str:
     """Return the local SQLite database URI fallback."""
     return f"sqlite:///{BASE_DIR / 'instance' / 'skillforge.db'}"
+
+
+def get_raw_database_url_from_env() -> str:
+    """Return the first non-empty database URL from standard deployment environment variables."""
+    for key in DATABASE_ENV_KEYS:
+        val = (os.getenv(key) or "").strip()
+        if val:
+            return val
+    return ""
 
 
 def normalize_database_url(raw_url: str | None) -> str:
@@ -39,7 +56,7 @@ def normalize_database_url(raw_url: str | None) -> str:
 class Config:
     SECRET_KEY = (os.getenv("SECRET_KEY") or "").strip() or "dev-only-change-this-secret"
     DEBUG = os.getenv("FLASK_DEBUG", "0") == "1"
-    SQLALCHEMY_DATABASE_URI = normalize_database_url(os.getenv("DATABASE_URL"))
+    SQLALCHEMY_DATABASE_URI = normalize_database_url(get_raw_database_url_from_env())
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
     SESSION_COOKIE_HTTPONLY = True

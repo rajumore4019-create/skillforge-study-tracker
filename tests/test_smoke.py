@@ -37,7 +37,11 @@ def test_health_endpoint_returns_200(tmp_path):
 
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.get_json() == {"status": "ok", "database": "connected", "engine": "sqlite"}
+    data = response.get_json()
+    assert data["status"] == "ok"
+    assert data["database"] == "connected"
+    assert data["engine"] == "sqlite"
+    assert "env_var_present" in data
 
 
 def test_auto_migration_on_boot_enables_register_without_manual_steps(tmp_path, monkeypatch):
