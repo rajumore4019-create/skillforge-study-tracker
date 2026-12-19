@@ -14,17 +14,17 @@
 <!-- Weekly Learning Report Summary -->
 <section class="kpi-grid kpi-grid-3">
   <article class="kpi-card">
-    <div class="kpi-top"><span>7-Day Study Time</span><span class="kpi-icon">⏱</span></div>
+    <div class="kpi-top"><span>7-Day Study Time</span><span class="kpi-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span></div>
     <div class="kpi-value">{{ weekly.weekly_study_label }}</div>
     <div class="kpi-sub">{{ weekly.weekly_total_completed }} completions this week</div>
   </article>
   <article class="kpi-card">
-    <div class="kpi-top"><span>Weekly Consistency</span><span class="kpi-icon">★</span></div>
+    <div class="kpi-top"><span>Weekly Consistency</span><span class="kpi-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span></div>
     <div class="kpi-value">{{ weekly.weekly_consistency_pct }}%</div>
     <div class="kpi-sub">{{ weekly.active_days_this_week }}/7 active days · {{ weekly.learning_streak }}d streak</div>
   </article>
   <article class="kpi-card">
-    <div class="kpi-top"><span>Weekly Insight</span><span class="kpi-icon">◈</span></div>
+    <div class="kpi-top"><span>Weekly Insight</span><span class="kpi-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg></span></div>
     <div style="font-size:13.5px; font-weight:600; margin-top:10px; color:var(--text-soft);">{{ weekly.weekly_improvement }}</div>
   </article>
 </section>

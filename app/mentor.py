@@ -152,29 +152,29 @@ def _try_external_ai(
 def _explain_topic_locally(lower_prompt: str) -> str | None:
     explanations = {
         "loop": (
-            "**Loops** repeat a block of code cleanly:\n"
-            "- Use `for` when iterating over a known sequence (like a list or `range()`).\n"
-            "- Use `while` when repeating until a condition turns false.\n"
-            "- Practice tip: try printing squares of numbers 1..10, then filter even numbers."
+            "Loops repeat a block of code cleanly:\n"
+            "• Use 'for' when iterating over a known sequence (like a list or range()).\n"
+            "• Use 'while' when repeating until a condition becomes false.\n"
+            "• Practice tip: print squares of numbers 1..10, then filter even values."
         ),
         "function": (
-            "**Functions** package reusable logic:\n"
-            "- Define inputs (parameters) and return outputs cleanly with `return`.\n"
-            "- Keep each function focused on one responsibility.\n"
-            "- Practice question: write a function `hours_from_seconds(sec)` returning rounded hours."
+            "Functions package reusable logic:\n"
+            "• Define inputs (parameters) and return outputs cleanly with 'return'.\n"
+            "• Keep each function focused on one responsibility.\n"
+            "• Practice question: write hours_from_seconds(sec) returning rounded hours."
         ),
         "variable": (
-            "**Variables & Data Types** store labeled values (`int`, `float`, `str`, `bool`).\n"
-            "- Use descriptive `snake_case` names and check types with `type(value)`."
+            "Variables & Data Types store labeled values (int, float, str, bool).\n"
+            "• Use descriptive snake_case names and check types with type(value)."
         ),
         "sql": (
-            "**SQL Fundamentals**:\n"
-            "- `SELECT` picks columns, `WHERE` filters rows, `JOIN` connects tables on keys, "
-            "and `GROUP BY` summarizes totals."
+            "SQL Fundamentals:\n"
+            "• SELECT picks columns, WHERE filters rows, JOIN connects tables on keys, "
+            "and GROUP BY summarizes totals."
         ),
         "oop": (
-            "**Object-Oriented Programming (OOP)** models entities with classes:\n"
-            "- Attributes hold data (`self.name`), methods define behavior, and inheritance shares structure."
+            "Object-Oriented Programming (OOP) models entities with classes:\n"
+            "• Attributes hold data (self.name), methods define behavior, and inheritance shares structure."
         ),
     }
     for kw, reply in explanations.items():
@@ -215,7 +215,7 @@ def generate_mentor_reply(
         db.session.add(task)
         db.session.commit()
         return (
-            f"Created new pending task **'{task.title}'** under **{target_skill.name}**.",
+            f"Created new pending task '{task.title}' under {target_skill.name}.",
             "database",
             None,
         )
@@ -246,8 +246,8 @@ def generate_mentor_reply(
                 "target_status": "Pending" if action_verb == "reopen" else "Completed",
             }
             return (
-                f"Found task **'{matched_task.title}'** (currently **{matched_task.status}**). "
-                f"Click **Confirm Update** below if you want me to change its status to **{action_payload['target_status']}**.",
+                f"Found task '{matched_task.title}' (currently {matched_task.status}). "
+                f"Click Confirm Update below if you want me to change its status to {action_payload['target_status']}.",
                 "database",
                 action_payload,
             )
@@ -266,13 +266,13 @@ def generate_mentor_reply(
         y_logs = ctx["yesterday_logs"]
         if not y_logs:
             return (
-                f"{prefix}You have **0 completed tasks** recorded for yesterday ({ctx['yesterday'].strftime('%d %b %Y')}). "
+                f"{prefix}You have 0 completed tasks recorded for yesterday ({ctx['yesterday'].strftime('%d %b %Y')}). "
                 f"Want to start one of your {m['pending_tasks']} pending tasks today?",
                 "database",
                 None,
             )
         lines = [
-            f"- **{entry.task_title}** ({entry.skill_name}) · Duration: {format_duration(entry.duration_seconds)}"
+            f"• {entry.task_title} ({entry.skill_name}) · Duration: {format_duration(entry.duration_seconds)}"
             for entry in y_logs
         ]
         return (
@@ -287,19 +287,19 @@ def generate_mentor_reply(
         if ctx["in_progress_task"] is not None:
             t = ctx["in_progress_task"]
             parts.append(
-                f"You currently have an active/in-progress task: **'{t.title}'** ({t.skill.name})."
+                f"You currently have an active/in-progress task: '{t.title}' ({t.skill.name})."
             )
         if ctx["last_completed_task_log"] is not None:
             lg = ctx["last_completed_task_log"]
             dt = ensure_utc(lg.completed_at)
             when = dt.strftime("%d %b %Y at %H:%M UTC") if dt else "unknown time"
             parts.append(
-                f"Your last completed item was **'{lg.task_title}'** ({lg.skill_name}) on {when} "
+                f"Your last completed item was '{lg.task_title}' ({lg.skill_name}) on {when} "
                 f"(duration: {format_duration(lg.duration_seconds)})."
             )
         elif ctx["last_completed_topic"] is not None:
             tp = ctx["last_completed_topic"]
-            parts.append(f"Your last completed topic was **'{tp.name}'** ({tp.skill.name}).")
+            parts.append(f"Your last completed topic was '{tp.name}' ({tp.skill.name}).")
         if not parts:
             parts.append("You haven't completed or started any tasks yet.")
         return prefix + " ".join(parts), "database", None
@@ -308,12 +308,12 @@ def generate_mentor_reply(
         issues: list[str] = []
         if ctx["weak_quizzes"]:
             for q in ctx["weak_quizzes"]:
-                issues.append(f"- Quiz revision needed on **{q.topic_name}** ({q.score}/{q.total_questions})")
+                issues.append(f"• Quiz revision needed on {q.topic_name} ({q.score}/{q.total_questions})")
         if m["overdue_tasks"] > 0:
-            issues.append(f"- **{m['overdue_tasks']} overdue task(s)** waiting on your action plan")
+            issues.append(f"• {m['overdue_tasks']} overdue task(s) waiting on your action plan")
         if recs["revision_topics"]:
             for r in recs["revision_topics"][:3]:
-                issues.append(f"- **{r['topic'].name}** ({r['skill'].name}): {r['reason']}")
+                issues.append(f"• {r['topic'].name} ({r['skill'].name}): {r['reason']}")
         if not issues:
             return (
                 f"{prefix}No weak quiz scores or overdue tasks detected right now! Keep testing topics with the Knowledge Test to spot gaps early.",
@@ -325,29 +325,29 @@ def generate_mentor_reply(
     if "week" in lower and ("plan" in lower or "schedule" in lower):
         plan_lines = []
         if recs["revision_topics"]:
-            plan_lines.append(f"- **Mon–Tue (Revision):** {recs['revision_topics'][0]['topic'].name}")
+            plan_lines.append(f"• Mon–Tue (Revision): {recs['revision_topics'][0]['topic'].name}")
         if recs["next_topics"]:
             for idx, item in enumerate(recs["next_topics"][:3], start=1):
                 plan_lines.append(
-                    f"- **Mid-week Focus #{idx}:** {item['topic'].name} ({item['skill'].name} · {item['topic'].level})"
+                    f"• Mid-week Focus #{idx}: {item['topic'].name} ({item['skill'].name} · {item['topic'].level})"
                 )
         if m["upcoming_tasks"]:
             plan_lines.append(
-                f"- **Task Priority:** Finish '{m['upcoming_tasks'][0].title}' ({m['upcoming_tasks'][0].skill.name})"
+                f"• Task Priority: Finish '{m['upcoming_tasks'][0].title}' ({m['upcoming_tasks'][0].skill.name})"
             )
         plan_lines.append(
-            f"- **Weekend Check:** Take a Knowledge Test on completed topics (Goal: {user.daily_goal_minutes}m / {user.daily_goal_tasks} tasks per day)."
+            f"• Weekend Check: Take a Knowledge Test on completed topics (Goal: {user.daily_goal_minutes}m / {user.daily_goal_tasks} tasks per day)."
         )
         return prefix + "Here is your database-grounded weekly study plan:\n" + "\n".join(plan_lines), "database", None
 
     if "today" in lower or "next" in lower or "recommend" in lower or "what should i learn" in lower:
         next_topic_str = (
-            f"Next unlocked Smart Learning Path topic: **{recs['next_topics'][0]['topic'].name}** ({recs['next_topics'][0]['skill'].name})."
+            f"Next unlocked Smart Learning Path topic: {recs['next_topics'][0]['topic'].name} ({recs['next_topics'][0]['skill'].name})."
             if recs["next_topics"]
             else "No locked/unlocked path topics yet — add topics under a skill."
         )
         return (
-            f"{prefix}**Recommended Focus:** {recs['primary_headline']}\n"
+            f"{prefix}Recommended Focus: {recs['primary_headline']}\n"
             f"Reason: {recs['primary_reason']}.\n"
             f"{next_topic_str}",
             "database",
@@ -356,9 +356,9 @@ def generate_mentor_reply(
 
     if "progress" in lower or "how much" in lower or "stats" in lower or "streak" in lower:
         return (
-            f"{prefix}Your live stats: **{m['completion_pct']}%** overall completion "
-            f"({m['completed_tasks']}/{m['total_tasks']} tasks), **{m['total_learning_hours']}h** tracked learning time, "
-            f"**{m['learning_streak']}-day** learning streak, and **{m['completed_today']}** tasks completed today.",
+            f"{prefix}Your live stats: {m['completion_pct']}% overall completion "
+            f"({m['completed_tasks']}/{m['total_tasks']} tasks), {m['total_learning_hours']}h tracked learning time, "
+            f"{m['learning_streak']}-day learning streak, and {m['completed_today']} tasks completed today.",
             "database",
             None,
         )
@@ -371,11 +371,11 @@ def generate_mentor_reply(
         f"{prefix}I checked your study workspace ({m['total_skills']} skills, {m['completed_tasks']}/{m['total_tasks']} tasks completed, "
         f"{m['learning_streak']}-day streak).\n"
         "Ask me things like:\n"
-        "- *What did I learn yesterday?*\n"
-        "- *What is my next topic?*\n"
-        "- *What are my weak areas?*\n"
-        "- *Create my learning plan for this week*\n"
-        "- *Create task Practice Python Functions*",
+        "• What did I learn yesterday?\n"
+        "• What is my next topic?\n"
+        "• What are my weak areas?\n"
+        "• Create my learning plan for this week\n"
+        "• Create task Practice Python Functions",
         "database",
         None,
     )

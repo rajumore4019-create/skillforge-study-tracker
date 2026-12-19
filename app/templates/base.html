@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}SkillForge{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold' font-size='18'%3ES%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold' font-size='18'%3ES%3C/text%3E%3C/svg%3E">
+  <script>
+    (function(){try{var t=localStorage.getItem('sf_theme');if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();
+  </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
@@ -76,6 +79,7 @@
           <span class="topbar-title">{% block topbar_title %}Study Workspace{% endblock %}</span>
         </div>
         <div class="topbar-actions">
+          <button class="btn btn-ghost btn-sm" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
           {% block topbar_action %}
             <a class="btn btn-primary btn-sm" href="{{ url_for('tasks') }}">+ New Task</a>
           {% endblock %}
@@ -160,6 +164,7 @@
       <span class="brand-mark">S</span>
       <span>SkillForge</span>
     </a>
+    <button class="btn btn-ghost btn-sm" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
   </header>
   <main class="public-main">
     <div style="width: 100%; display: grid; place-items: center;">
@@ -290,6 +295,28 @@
       sendChatPrompt(btn.getAttribute('data-q'));
     });
   });
+
+  // Theme toggle (Light default -> optional Dark)
+  var themeBtn = document.getElementById('themeToggle');
+  function syncThemeBtn() {
+    if (!themeBtn) return;
+    var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    themeBtn.textContent = isDark ? 'Light' : 'Dark';
+  }
+  syncThemeBtn();
+  if (themeBtn) {
+    themeBtn.addEventListener('click', function () {
+      var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (isDark) {
+        document.documentElement.removeAttribute('data-theme');
+        try { localStorage.setItem('sf_theme', 'light'); } catch (e) {}
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        try { localStorage.setItem('sf_theme', 'dark'); } catch (e) {}
+      }
+      syncThemeBtn();
+    });
+  }
 
   // Show/Hide Password toggles
   document.querySelectorAll('[data-pw-toggle]').forEach(function (btn) {
