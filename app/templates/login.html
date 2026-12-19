@@ -1,24 +1,69 @@
 {% extends 'base.html' %}
 {% block title %}Log in · SkillForge{% endblock %}
 {% block public_content %}
-<section class="auth-card">
-  <div class="eyebrow">Welcome back</div>
-  <h1>Log in to SkillForge</h1>
-  <p class="muted">Continue tracking your skills, tasks, and learning progress.</p>
+<div class="auth-split">
+  <section class="auth-showcase" aria-hidden="true">
+    <div>
+      <div class="eyebrow">AI-Powered Study SaaS</div>
+      <h2>Master technical skills with real progress tracking.</h2>
+      <p class="muted">Track active study time, follow prerequisite-guided learning paths, test knowledge, and ask your personal Learning Mentor.</p>
 
-  <form method="post" class="form-stack" style="margin-top:22px;">
-    {{ form.hidden_tag() }}
-    <label class="field">{{ form.email.label.text }}
-      {{ form.email(class_='input', placeholder='you@example.com') }}
-      {% for e in form.email.errors %}<small class="error">{{ e }}</small>{% endfor %}
-    </label>
-    <label class="field">{{ form.password.label.text }}
-      {{ form.password(class_='input', placeholder='Your password') }}
-      {% for e in form.password.errors %}<small class="error">{{ e }}</small>{% endfor %}
-    </label>
-    {{ form.submit(class_='btn btn-primary full') }}
-  </form>
+      <div class="showcase-list">
+        <div class="showcase-item">
+          <div class="showcase-dot">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div>
+            <strong style="font-size:13.5px; display:block;">AI Personal Learning Mentor</strong>
+            <span class="muted" style="font-size:12px;">Answers from your actual study logs, weak quiz topics, and next steps.</span>
+          </div>
+        </div>
+        <div class="showcase-item">
+          <div class="showcase-dot">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          </div>
+          <div>
+            <strong style="font-size:13.5px; display:block;">Focus Mode &amp; Pause-Safe Timers</strong>
+            <span class="muted" style="font-size:12px;">Captures exact completion timestamps and active hours automatically.</span>
+          </div>
+        </div>
+        <div class="showcase-item">
+          <div class="showcase-dot">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg>
+          </div>
+          <div>
+            <strong style="font-size:13.5px; display:block;">Smart Learning Paths &amp; Quizzes</strong>
+            <span class="muted" style="font-size:12px;">Structured Beginner-to-Assessment roadmap with revision alerts.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <span class="muted" style="font-size:12px;">Secure session authentication · PostgreSQL backed</span>
+  </section>
 
-  <p class="auth-footer">New to SkillForge? <a class="text-link" href="{{ url_for('register') }}">Create an account</a></p>
-</section>
+  <section class="auth-card-pro">
+    <div class="eyebrow">Welcome back</div>
+    <h1>Log in to SkillForge</h1>
+    <p class="muted">Enter your registered email and password to open your dashboard.</p>
+
+    <form method="post" class="form-stack" style="margin-top:22px;">
+      {{ form.hidden_tag() }}
+      <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+      <label class="field">{{ form.email.label.text }}
+        {{ form.email(class_='input', placeholder='you@example.com', autocomplete='email') }}
+        {% for e in form.email.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+      <label class="field">{{ form.password.label.text }}
+        <div class="pw-wrap">
+          {{ form.password(class_='input', placeholder='Your password', autocomplete='current-password') }}
+          <button class="pw-toggle" type="button" data-pw-toggle aria-label="Show password">Show</button>
+        </div>
+        {% for e in form.password.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+      {{ form.submit(class_='btn btn-primary full') }}
+    </form>
+
+    <p class="auth-footer">New to SkillForge? <a class="text-link" href="{{ url_for('register') }}">Create an account</a></p>
+  </section>
+</div>
 {% endblock %}

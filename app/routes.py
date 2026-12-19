@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import date, datetime, time, timezone
 from urllib.parse import urlparse
 
@@ -7,7 +8,15 @@ from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import inspect, text
 
 from app import db
-from app.forms import DailyGoalForm, LoginForm, RegisterForm, SkillForm, TaskForm, TopicForm
+from app.forms import (
+    ChangePasswordForm,
+    DailyGoalForm,
+    LoginForm,
+    RegisterForm,
+    SkillForm,
+    TaskForm,
+    TopicForm,
+)
 from app.learning_path import (
     get_skill_learning_path,
     get_smart_recommendations,
@@ -43,7 +52,9 @@ from app.services import (
 
 def _safe_redirect_target(fallback_endpoint: str, **values) -> str:
     """Return a safe relative redirect target to prevent open-redirect vulnerabilities."""
-    target = (request.form.get("next") or request.referrer or "").strip()
+    target = (
+        request.form.get("next") or request.args.get("next") or request.referrer or ""
+    ).strip()
     if target:
         parsed = urlparse(target)
         if not parsed.netloc and target.startswith("/") and not target.startswith("//"):
@@ -62,13 +73,42 @@ def _parse_iso_date(raw: str | None) -> date | None:
         return None
 
 
+def _load_mentor_history(user_id: int, limit: int = 8) -> list[dict]:
+    msgs = (
+        MentorMessage.query.filter_by(user_id=user_id)
+        .order_by(MentorMessage.id.desc())
+        .limit(limit)
+        .all()
+    )
+    msgs.reverse()
+    parsed = []
+    for msg in msgs:
+        action = None
+        if msg.suggested_action_json:
+            try:
+                action = json.loads(msg.suggested_action_json)
+            except ValueError:
+                action = None
+        parsed.append({"msg": msg, "action": action})
+    return parsed
+
+
 def register_routes(app):
     @app.context_processor
     def inject_helpers():
+        using_ephemeral_render_db = bool(
+            os.getenv("RENDER") and db.engine.dialect.name != "postgresql"
+        )
+        mentor_history = []
+        if current_user.is_authenticated:
+            mentor_history = _load_mentor_history(current_user.id, limit=8)
         return {
             "format_duration": format_duration,
             "ensure_utc": ensure_utc,
             "active_elapsed_seconds": active_elapsed_seconds,
+            "ai_configured": is_ai_configured(),
+            "global_mentor_messages": mentor_history,
+            "using_ephemeral_render_db": using_ephemeral_render_db,
         }
 
     @app.route("/health")
@@ -85,7 +125,16 @@ def register_routes(app):
             )
             if any(not inspector.has_table(tbl) for tbl in required_tables):
                 return jsonify({"status": "error", "database": "unmigrated"}), 503
-            return jsonify({"status": "ok", "database": "connected"}), 200
+            return (
+                jsonify(
+                    {
+                        "status": "ok",
+                        "database": "connected",
+                        "engine": db.engine.dialect.name,
+                    }
+                ),
+                200,
+            )
         except Exception:
             app.logger.exception("Health check database probe failed")
             return jsonify({"status": "error", "database": "unavailable"}), 503
@@ -102,13 +151,14 @@ def register_routes(app):
         if form.validate_on_submit():
             email = form.email.data.strip().lower()
             if User.query.filter_by(email=email).first():
-                flash("An account with that email already exists.", "danger")
+                flash("An account with that email already exists. Try logging in.", "danger")
             else:
                 user = User(name=form.name.data.strip(), email=email)
                 user.set_password(form.password.data)
                 db.session.add(user)
                 db.session.commit()
-                login_user(user)
+                session.permanent = True
+                login_user(user, remember=True)
                 flash("Welcome to SkillForge. Your workspace is ready.", "success")
                 return redirect(url_for("dashboard"))
         return render_template("register.html", form=form)
@@ -119,10 +169,15 @@ def register_routes(app):
             return redirect(url_for("dashboard"))
         form = LoginForm()
         if form.validate_on_submit():
-            user = User.query.filter_by(email=form.email.data.strip().lower()).first()
+            email = form.email.data.strip().lower()
+            user = User.query.filter_by(email=email).first()
             if user and user.check_password(form.password.data):
-                login_user(user)
-                return redirect(url_for("dashboard"))
+                session.permanent = True
+                login_user(user, remember=True)
+                target = _safe_redirect_target("dashboard")
+                if target.startswith("/login"):
+                    target = url_for("dashboard")
+                return redirect(target)
             flash("Email or password is incorrect.", "danger")
         return render_template("login.html", form=form)
 
@@ -141,33 +196,37 @@ def register_routes(app):
         avail_mins = request.args.get("minutes", type=int)
         recs = get_smart_recommendations(current_user.id, available_minutes=avail_mins)
         goal_form = DailyGoalForm(obj=current_user)
-        mentor_history = (
-            MentorMessage.query.filter_by(user_id=current_user.id)
-            .order_by(MentorMessage.id.desc())
-            .limit(8)
-            .all()
-        )
-        mentor_history.reverse()
-
-        parsed_history = []
-        for msg in mentor_history:
-            action = None
-            if msg.suggested_action_json:
-                try:
-                    action = json.loads(msg.suggested_action_json)
-                except ValueError:
-                    action = None
-            parsed_history.append({"msg": msg, "action": action})
-
         return render_template(
             "dashboard.html",
             **metrics,
             recommendations=recs,
             goal_form=goal_form,
-            mentor_messages=parsed_history,
-            ai_configured=is_ai_configured(),
+            mentor_messages=_load_mentor_history(current_user.id, limit=8),
             available_minutes=avail_mins,
         )
+
+    @app.route("/settings", methods=["GET", "POST"])
+    @login_required
+    def settings():
+        goal_form = DailyGoalForm(obj=current_user)
+        pw_form = ChangePasswordForm()
+        if request.method == "POST":
+            action = request.form.get("action")
+            if action == "password" and pw_form.validate_on_submit():
+                if not current_user.check_password(pw_form.current_password.data):
+                    flash("Current password is incorrect.", "danger")
+                else:
+                    current_user.set_password(pw_form.new_password.data)
+                    db.session.commit()
+                    flash("Your password has been updated.", "success")
+                    return redirect(url_for("settings"))
+            elif action == "goals" and goal_form.validate_on_submit():
+                current_user.daily_goal_minutes = goal_form.daily_goal_minutes.data
+                current_user.daily_goal_tasks = goal_form.daily_goal_tasks.data
+                db.session.commit()
+                flash("Daily goals updated.", "success")
+                return redirect(url_for("settings"))
+        return render_template("settings.html", goal_form=goal_form, pw_form=pw_form)
 
     @app.route("/goals", methods=["POST"])
     @login_required
@@ -277,6 +336,25 @@ def register_routes(app):
             path_info=path_info,
             items=skill.topics,
         )
+
+    @app.route("/topics/<int:topic_id>/toggle", methods=["POST"])
+    @login_required
+    def toggle_topic(topic_id: int):
+        topic = (
+            Topic.query.join(Skill)
+            .filter(Topic.id == topic_id, Skill.owner_id == current_user.id)
+            .first_or_404()
+        )
+        if topic.status == "Completed":
+            topic.status = "In Progress"
+            flash(f"Topic '{topic.name}' moved back to In Progress.", "info")
+        else:
+            topic.status = "Completed"
+            topic.last_revised_at = utcnow()
+            flash(f"Completed topic '{topic.name}' in Smart Learning Path!", "success")
+        db.session.commit()
+        build_dashboard_metrics(current_user.id)
+        return redirect(_safe_redirect_target("topics", skill_id=topic.skill_id))
 
     @app.route("/topics/<int:topic_id>/edit", methods=["GET", "POST"])
     @login_required
@@ -566,16 +644,23 @@ def register_routes(app):
             if action == "generate":
                 skill_id = request.form.get("skill_id", type=int)
                 topic_id = request.form.get("topic_id", type=int)
-                skill = Skill.query.filter_by(id=skill_id, owner_id=current_user.id).first()
+                topic = None
+
+                if topic_id:
+                    topic = (
+                        Topic.query.join(Skill)
+                        .filter(Topic.id == topic_id, Skill.owner_id == current_user.id)
+                        .first()
+                    )
+                    if topic is None:
+                        abort(400)
+                    skill = topic.skill
+                else:
+                    skill = Skill.query.filter_by(id=skill_id, owner_id=current_user.id).first()
+
                 if skill is None:
                     flash("Select a skill to start a Knowledge Test.", "warning")
                     return redirect(url_for("quizzes"))
-
-                topic = None
-                if topic_id:
-                    topic = Topic.query.filter_by(id=topic_id, skill_id=skill.id).first()
-                    if topic is None:
-                        abort(400)
 
                 questions, source = generate_quiz_questions(skill, topic=topic, count=3)
                 active_quiz = {
@@ -644,16 +729,18 @@ def register_routes(app):
             active_quiz=active_quiz,
             last_result=last_result,
             attempts=attempts,
-            ai_configured=is_ai_configured(),
         )
 
     @app.route("/mentor/ask", methods=["POST"])
     @login_required
     def mentor_ask():
         prompt = (request.form.get("prompt") or "").strip()
+        wants_json = request.headers.get("X-Requested-With") == "fetch"
         if not prompt:
+            if wants_json:
+                return jsonify({"error": "Type a question or request first."}), 400
             flash("Type a question or request for your Learning Mentor.", "warning")
-            return redirect(url_for("dashboard") + "#mentor-panel")
+            return redirect(_safe_redirect_target("dashboard"))
 
         user_msg = MentorMessage(
             user_id=current_user.id,
@@ -673,7 +760,23 @@ def register_routes(app):
         )
         db.session.add(assistant_msg)
         db.session.commit()
-        return redirect(url_for("dashboard") + "#mentor-panel")
+
+        if wants_json:
+            return (
+                jsonify(
+                    {
+                        "message_id": assistant_msg.id,
+                        "reply": reply_text,
+                        "source": source,
+                        "action": suggested_action,
+                    }
+                ),
+                200,
+            )
+
+        target = _safe_redirect_target("dashboard")
+        sep = "&" if "?" in target else "?"
+        return redirect(f"{target}{sep}chat=open#mentor-panel")
 
     @app.route("/mentor/confirm/<int:message_id>", methods=["POST"])
     @login_required
@@ -683,7 +786,7 @@ def register_routes(app):
         ).first_or_404()
         ok, status_text = execute_confirmed_mentor_action(current_user, msg)
         flash(status_text, "success" if ok else "warning")
-        return redirect(url_for("dashboard") + "#mentor-panel")
+        return redirect(_safe_redirect_target("dashboard"))
 
     @app.route("/history")
     @login_required
@@ -706,17 +809,21 @@ def register_routes(app):
             query = query.filter_by(is_reopened=True)
         if date_from is not None:
             query = query.filter(
-                TaskCompletionLog.completed_at >= datetime.combine(date_from, time.min, tzinfo=timezone.utc)
+                TaskCompletionLog.completed_at
+                >= datetime.combine(date_from, time.min, tzinfo=timezone.utc)
             )
         if date_to is not None:
             query = query.filter(
-                TaskCompletionLog.completed_at <= datetime.combine(date_to, time.max, tzinfo=timezone.utc)
+                TaskCompletionLog.completed_at
+                <= datetime.combine(date_to, time.max, tzinfo=timezone.utc)
             )
 
         logs = query.order_by(
             TaskCompletionLog.completed_at.desc(), TaskCompletionLog.id.desc()
         ).all()
-        tracked_seconds = sum(int(log.duration_seconds) for log in logs if log.duration_seconds is not None)
+        tracked_seconds = sum(
+            int(log.duration_seconds) for log in logs if log.duration_seconds is not None
+        )
         timed_sessions = sum(1 for log in logs if log.duration_seconds is not None)
 
         quiz_by_skill: dict[int, QuizAttempt] = {}

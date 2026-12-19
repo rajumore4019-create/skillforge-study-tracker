@@ -66,6 +66,11 @@
                 {% for entry in stage.topics %}
                   {% set topic = entry.topic %}
                   <div class="list-row">
+                    <form class="inline-form" method="post" action="{{ url_for('toggle_topic', topic_id=topic.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="next" value="{{ url_for('topics', skill_id=skill.id) }}">
+                      <button class="check-btn {% if entry.is_completed %}checked{% endif %}" type="submit" aria-label="Toggle {{ topic.name }}">{% if entry.is_completed %}✓{% endif %}</button>
+                    </form>
                     <div class="list-row-main">
                       <div class="list-row-title">{{ topic.name }}</div>
                       <div class="row-actions" style="margin-top:4px;">

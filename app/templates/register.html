@@ -1,22 +1,66 @@
 {% extends 'base.html' %}
 {% block title %}Create account · SkillForge{% endblock %}
 {% block public_content %}
-<section class="auth-card">
-  <div class="eyebrow">Get started</div>
-  <h1>Create your account</h1>
-  <p class="muted">Your learning progress, timers, and history stay private to you.</p>
+<div class="auth-split">
+  <section class="auth-showcase" aria-hidden="true">
+    <div>
+      <div class="eyebrow">Build Momentum</div>
+      <h2>Everything you need for focused technical learning.</h2>
+      <p class="muted">Set daily study goals, build structured skill paths, verify concepts with Knowledge Tests, and inspect your permanent Learning History.</p>
 
-  <form method="post" class="form-stack" style="margin-top:22px;">
-    {{ form.hidden_tag() }}
-    {% for field in [form.name, form.email, form.password, form.confirm_password] %}
-      <label class="field">{{ field.label.text }}
-        {{ field(class_='input') }}
-        {% for e in field.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      <div class="showcase-list">
+        <div class="showcase-item">
+          <div class="showcase-dot">✓</div>
+          <div>
+            <strong style="font-size:13.5px; display:block;">Private Per-User Workspace</strong>
+            <span class="muted" style="font-size:12px;">Your skills, completion logs, and quizzes stay strictly isolated to your account.</span>
+          </div>
+        </div>
+        <div class="showcase-item">
+          <div class="showcase-dot">★</div>
+          <div>
+            <strong style="font-size:13.5px; display:block;">Verified Streaks &amp; Achievements</strong>
+            <span class="muted" style="font-size:12px;">Earned strictly from real recorded study completions and quiz scores.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <span class="muted" style="font-size:12px;">Takes 15 seconds · Free study workspace</span>
+  </section>
+
+  <section class="auth-card-pro">
+    <div class="eyebrow">Get started</div>
+    <h1>Create your account</h1>
+    <p class="muted">Use at least 8 characters for your password.</p>
+
+    <form method="post" class="form-stack" style="margin-top:20px;">
+      {{ form.hidden_tag() }}
+      <label class="field">{{ form.name.label.text }}
+        {{ form.name(class_='input', placeholder='Your full name', autocomplete='name') }}
+        {% for e in form.name.errors %}<small class="error">{{ e }}</small>{% endfor %}
       </label>
-    {% endfor %}
-    {{ form.submit(class_='btn btn-primary full') }}
-  </form>
+      <label class="field">{{ form.email.label.text }}
+        {{ form.email(class_='input', placeholder='you@example.com', autocomplete='email') }}
+        {% for e in form.email.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+      <label class="field">{{ form.password.label.text }}
+        <div class="pw-wrap">
+          {{ form.password(class_='input', placeholder='Minimum 8 characters', autocomplete='new-password') }}
+          <button class="pw-toggle" type="button" data-pw-toggle aria-label="Show password">Show</button>
+        </div>
+        {% for e in form.password.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+      <label class="field">{{ form.confirm_password.label.text }}
+        <div class="pw-wrap">
+          {{ form.confirm_password(class_='input', placeholder='Re-enter password', autocomplete='new-password') }}
+          <button class="pw-toggle" type="button" data-pw-toggle aria-label="Show confirm password">Show</button>
+        </div>
+        {% for e in form.confirm_password.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+      {{ form.submit(class_='btn btn-primary full') }}
+    </form>
 
-  <p class="auth-footer">Already registered? <a class="text-link" href="{{ url_for('login') }}">Log in</a></p>
-</section>
+    <p class="auth-footer">Already registered? <a class="text-link" href="{{ url_for('login') }}">Log in</a></p>
+  </section>
+</div>
 {% endblock %}

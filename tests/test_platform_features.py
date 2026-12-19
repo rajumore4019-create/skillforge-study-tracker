@@ -271,6 +271,79 @@ def test_quizzes_revision_goals_streak_achievements_and_history_filters(tmp_path
 
     # History filters (skill_id, status, date_from, date_to)
     today_iso = datetime.now(timezone.utc).date().isoformat()
-    h = client.get(f"/history?skill_id={skill_id}&status=completed&date_from={today_iso}&date_to={today_iso}")
+    h = client.get(
+        f"/history?skill_id={skill_id}&status=completed&date_from={today_iso}&date_to={today_iso}"
+    )
     assert h.status_code == 200
     assert b"Day 0" in h.data
+
+
+def test_login_next_redirect_settings_topic_toggle_quiz_sync_and_floating_chat(tmp_path):
+    app = _setup_app(tmp_path)
+    client = app.test_client()
+    _register_and_skill(client, "Zara", "zara@example.com", skill_name="Python")
+
+    with app.app_context():
+        s1 = Skill.query.filter_by(name="Python").first()
+        s2 = Skill(owner_id=s1.owner_id, name="Docker", category="DevOps", status="Learning")
+        db.session.add(s2)
+        db.session.flush()
+        t_s2 = Topic(skill_id=s2.id, name="Containers", level="Beginner", status="Not Started")
+        db.session.add(t_s2)
+        db.session.commit()
+        s1_id, t_s2_id = s1.id, t_s2.id
+
+    # 1. /quizzes must safely handle picking Topic from Skill 2 even if Skill 1 was selected
+    q_res = client.post(
+        "/quizzes",
+        data={"action": "generate", "skill_id": str(s1_id), "topic_id": str(t_s2_id)},
+        follow_redirects=True,
+    )
+    assert q_res.status_code == 200
+    assert b"Containers (Docker)" in q_res.data
+
+    # 2. 1-click topic toggle marks Completed and saves last_revised_at
+    tog = client.post(f"/topics/{t_s2_id}/toggle", follow_redirects=True)
+    assert tog.status_code == 200
+    with app.app_context():
+        assert db.session.get(Topic, t_s2_id).status == "Completed"
+
+    # 3. Floating chatbot is present across non-dashboard pages & AJAX fetch works
+    skills_page = client.get("/skills")
+    assert skills_page.status_code == 200
+    assert b'id="chatbotDrawer"' in skills_page.data
+
+    ajax_chat = client.post(
+        "/mentor/ask",
+        headers={"X-Requested-With": "fetch"},
+        data={"prompt": "How much progress have I made?"},
+    )
+    assert ajax_chat.status_code == 200
+    assert "reply" in ajax_chat.get_json()
+
+    # 4. Change password in /settings -> log out -> log in via ?next=%2Fskills
+    pw_res = client.post(
+        "/settings",
+        data={
+            "action": "password",
+            "current_password": "StrongPass123!",
+            "new_password": "NewStrongPass999!",
+            "confirm_password": "NewStrongPass999!",
+        },
+        follow_redirects=True,
+    )
+    assert b"Your password has been updated." in pw_res.data
+
+    client.post("/logout")
+    login_next = client.post(
+        "/login?next=%2Fskills",
+        data={"email": "zara@example.com", "password": "NewStrongPass999!"},
+        follow_redirects=False,
+    )
+    assert login_next.status_code == 302
+    assert login_next.headers["Location"].endswith("/skills")
+
+    # 5. /health exposes dialect name without exposing connection strings
+    h_json = client.get("/health").get_json()
+    assert h_json["status"] == "ok"
+    assert h_json["engine"] == "sqlite"

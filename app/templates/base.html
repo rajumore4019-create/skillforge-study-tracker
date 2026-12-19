@@ -44,6 +44,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
           <span>Learning History</span>
         </a>
+        <a class="nav-item {% if request.endpoint == 'settings' %}active{% endif %}" href="{{ url_for('settings') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </a>
       </nav>
 
       <div class="sidebar-foot">
@@ -79,6 +83,11 @@
       </header>
 
       <main class="content">
+        {% if using_ephemeral_render_db %}
+          <div class="alert alert-danger" style="margin-bottom:16px;">
+            <strong>Database Warning:</strong> Render <code>DATABASE_URL</code> is not linked to PostgreSQL. Data is currently stored in temporary storage and may reset when the container restarts.
+          </div>
+        {% endif %}
         {% with messages = get_flashed_messages(with_categories=true) %}
           {% if messages %}
             <div class="alerts" role="status">
@@ -94,6 +103,57 @@
       <footer class="footer">SkillForge Study Tracker · Intelligent learning &amp; progress analytics</footer>
     </div>
   </div>
+
+  <!-- Global Floating AI Mentor Chatbot (available on every authenticated page) -->
+  <button class="chatbot-fab" id="chatbotToggle" type="button" aria-expanded="false" aria-controls="chatbotDrawer">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span>AI Mentor</span>
+  </button>
+
+  <section class="chatbot-drawer {% if request.args.get('chat') == 'open' %}open{% endif %}" id="chatbotDrawer" aria-label="AI Learning Mentor Chatbot">
+    <div class="chatbot-head">
+      <div>
+        <strong style="font-size:13.5px;">AI Learning Mentor</strong>
+        <div style="font-size:11px; color:var(--muted);">
+          {% if ai_configured %}AI Connected{% else %}Database-Grounded Mentor{% endif %}
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="chatbotClose" type="button" aria-label="Close AI Mentor">✕</button>
+    </div>
+
+    <div class="chatbot-body" id="chatbotBody">
+      {% if global_mentor_messages %}
+        {% for item in global_mentor_messages %}
+          <div class="chat-bubble {{ item.msg.role }}">
+            <div>{{ item.msg.content }}</div>
+            {% if item.action and not item.msg.action_confirmed %}
+              <form method="post" action="{{ url_for('mentor_confirm', message_id=item.msg.id) }}" style="margin-top:8px;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
+                <button class="btn btn-success btn-sm" type="submit">Confirm Update ({{ item.action.target_status }})</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="chat-bubble assistant">Hi {{ current_user.name }}! Ask me what you learned yesterday, your next unlocked topic, weak areas, or say "Create task Practice SQL".</div>
+      {% endif %}
+    </div>
+
+    <div class="chatbot-foot">
+      <div class="mentor-chips" style="margin-bottom:8px;">
+        <button class="chip-btn js-quick-ask" type="button" data-q="What did I learn yesterday?">Yesterday?</button>
+        <button class="chip-btn js-quick-ask" type="button" data-q="What is my next topic?">Next topic?</button>
+        <button class="chip-btn js-quick-ask" type="button" data-q="What are my weak areas?">Weak areas?</button>
+      </div>
+      <form method="post" action="{{ url_for('mentor_ask') }}" class="chat-form" id="floatingChatForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <input class="input" id="floatingChatInput" type="text" name="prompt" placeholder="Ask mentor..." required maxlength="500">
+        <button class="btn btn-primary btn-sm" type="submit">Send</button>
+      </form>
+    </div>
+  </section>
 {% else %}
   <header class="public-header">
     <a class="brand" href="{{ url_for('login') }}">
@@ -103,9 +163,16 @@
   </header>
   <main class="public-main">
     <div style="width: 100%; display: grid; place-items: center;">
+      {% if using_ephemeral_render_db %}
+        <div class="alerts" style="width: min(100%, 980px);">
+          <div class="alert alert-danger">
+            <strong>Database Warning:</strong> Render <code>DATABASE_URL</code> is not linked to PostgreSQL. Accounts saved right now use temporary storage and may reset when Render restarts.
+          </div>
+        </div>
+      {% endif %}
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-          <div class="alerts" style="width: min(100%, 420px);">
+          <div class="alerts" style="width: min(100%, 440px);">
             {% for category, message in messages %}
               <div class="alert alert-{{ category }}">{{ message }}</div>
             {% endfor %}
@@ -135,10 +202,107 @@
   if (openBtn) openBtn.addEventListener('click', function () { setDrawer(true); });
   if (closeBtn) closeBtn.addEventListener('click', function () { setDrawer(false); });
   if (backdrop) backdrop.addEventListener('click', function () { setDrawer(false); });
+
+  // Floating AI Chatbot Drawer + async submit
+  var chatToggle = document.getElementById('chatbotToggle');
+  var chatClose = document.getElementById('chatbotClose');
+  var chatDrawer = document.getElementById('chatbotDrawer');
+  var chatBody = document.getElementById('chatbotBody');
+  var chatForm = document.getElementById('floatingChatForm');
+  var chatInput = document.getElementById('floatingChatInput');
+
+  function setChat(open) {
+    if (!chatDrawer || !chatToggle) return;
+    chatDrawer.classList.toggle('open', open);
+    chatToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open && chatBody) chatBody.scrollTop = chatBody.scrollHeight;
+  }
+
+  if (chatToggle) chatToggle.addEventListener('click', function () {
+    setChat(!chatDrawer.classList.contains('open'));
+  });
+  if (chatClose) chatClose.addEventListener('click', function () { setChat(false); });
+
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') setDrawer(false);
+    if (e.key === 'Escape') {
+      setDrawer(false);
+      setChat(false);
+    }
   });
 
+  function appendChatBubble(role, text) {
+    if (!chatBody) return null;
+    var div = document.createElement('div');
+    div.className = 'chat-bubble ' + role;
+    div.textContent = text;
+    chatBody.appendChild(div);
+    chatBody.scrollTop = chatBody.scrollHeight;
+    return div;
+  }
+
+  async function sendChatPrompt(promptText) {
+    if (!chatForm || !promptText) return;
+    appendChatBubble('user', promptText);
+    if (chatInput) chatInput.value = '';
+    var fd = new FormData(chatForm);
+    fd.set('prompt', promptText);
+    try {
+      var res = await fetch(chatForm.action, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'fetch' },
+        body: fd
+      });
+      if (!res.ok) throw new Error('Request failed');
+      var data = await res.json();
+      var bubble = appendChatBubble('assistant', data.reply);
+      if (data.action && data.message_id && bubble) {
+        var cForm = document.createElement('form');
+        cForm.method = 'post';
+        cForm.action = '/mentor/confirm/' + data.message_id;
+        cForm.style.marginTop = '8px';
+        var csrfInput = document.createElement('input');
+        csrfInput.type = 'hidden';
+        csrfInput.name = 'csrf_token';
+        csrfInput.value = fd.get('csrf_token');
+        var btn = document.createElement('button');
+        btn.type = 'submit';
+        btn.className = 'btn btn-success btn-sm';
+        btn.textContent = 'Confirm Update (' + data.action.target_status + ')';
+        cForm.appendChild(csrfInput);
+        cForm.appendChild(btn);
+        bubble.appendChild(cForm);
+      }
+    } catch (err) {
+      appendChatBubble('assistant', 'Unable to reach mentor right now. Please refresh and try again.');
+    }
+  }
+
+  if (chatForm) {
+    chatForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var q = chatInput ? chatInput.value.trim() : '';
+      if (q) sendChatPrompt(q);
+    });
+  }
+
+  document.querySelectorAll('.js-quick-ask').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      sendChatPrompt(btn.getAttribute('data-q'));
+    });
+  });
+
+  // Show/Hide Password toggles
+  document.querySelectorAll('[data-pw-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = btn.parentElement.querySelector('input');
+      if (!input) return;
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+    });
+  });
+
+  // UTC to local timezone formatting
   document.querySelectorAll('[data-utc]').forEach(function (el) {
     var raw = el.getAttribute('data-utc');
     var mode = el.getAttribute('data-format') || 'datetime';

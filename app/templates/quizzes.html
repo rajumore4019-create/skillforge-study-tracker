@@ -21,22 +21,42 @@
     <form method="post" class="filter-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="generate">
-      <select class="input" name="skill_id" aria-label="Choose skill">
+      <select class="input" id="quizSkillSelect" name="skill_id" aria-label="Choose skill">
         {% for skill in skills %}
           <option value="{{ skill.id }}">{{ skill.name }}</option>
         {% endfor %}
       </select>
-      <select class="input" name="topic_id" aria-label="Optional topic">
+      <select class="input" id="quizTopicSelect" name="topic_id" aria-label="Optional topic">
         <option value="">General Skill Review</option>
         {% for skill in skills %}
           {% for topic in skill.topics %}
-            <option value="{{ topic.id }}">{{ skill.name }} · {{ topic.name }}</option>
+            <option value="{{ topic.id }}" data-skill-id="{{ skill.id }}">{{ skill.name }} · {{ topic.name }}</option>
           {% endfor %}
         {% endfor %}
       </select>
       <button class="btn btn-primary" type="submit">Generate Quiz</button>
     </form>
   </section>
+  <script>
+  (function () {
+    var sSel = document.getElementById('quizSkillSelect');
+    var tSel = document.getElementById('quizTopicSelect');
+    if (!sSel || !tSel) return;
+    function syncTopics() {
+      var sid = sSel.value;
+      Array.from(tSel.options).forEach(function (opt) {
+        if (!opt.value) return;
+        var match = opt.getAttribute('data-skill-id') === sid;
+        opt.hidden = !match;
+        opt.disabled = !match;
+      });
+      var selOpt = tSel.options[tSel.selectedIndex];
+      if (selOpt && selOpt.disabled) tSel.value = '';
+    }
+    sSel.addEventListener('change', syncTopics);
+    syncTopics();
+  })();
+  </script>
 {% else %}
   <div class="empty-state" style="margin-bottom:20px;">
     <h3>Create a skill first</h3>

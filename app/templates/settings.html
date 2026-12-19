@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Account Settings · SkillForge{% endblock %}
+{% block topbar_title %}Account Settings{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <div class="eyebrow">Profile &amp; Preferences</div>
+    <h1>Account Settings</h1>
+    <p class="muted">Update your daily learning targets or change your password.</p>
+  </div>
+</section>
+
+<div class="split-grid">
+  <section class="panel">
+    <div class="panel-head"><h2>Daily Learning Goals</h2></div>
+    <form method="post" class="form-stack">
+      {{ goal_form.hidden_tag() }}
+      <input type="hidden" name="action" value="goals">
+      <label class="field">{{ goal_form.daily_goal_tasks.label.text }}
+        {{ goal_form.daily_goal_tasks(class_='input') }}
+        {% for e in goal_form.daily_goal_tasks.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+      <label class="field">{{ goal_form.daily_goal_minutes.label.text }}
+        {{ goal_form.daily_goal_minutes(class_='input') }}
+        {% for e in goal_form.daily_goal_minutes.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+      <button class="btn btn-primary" type="submit">Save Daily Goals</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Change Password</h2></div>
+    <form method="post" class="form-stack">
+      {{ pw_form.hidden_tag() }}
+      <input type="hidden" name="action" value="password">
+      <label class="field">{{ pw_form.current_password.label.text }}
+        <div class="pw-wrap">
+          {{ pw_form.current_password(class_='input', autocomplete='current-password') }}
+          <button class="pw-toggle" type="button" data-pw-toggle>Show</button>
+        </div>
+        {% for e in pw_form.current_password.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+      <label class="field">{{ pw_form.new_password.label.text }}
+        <div class="pw-wrap">
+          {{ pw_form.new_password(class_='input', autocomplete='new-password') }}
+          <button class="pw-toggle" type="button" data-pw-toggle>Show</button>
+        </div>
+        {% for e in pw_form.new_password.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+      <label class="field">{{ pw_form.confirm_password.label.text }}
+        <div class="pw-wrap">
+          {{ pw_form.confirm_password(class_='input', autocomplete='new-password') }}
+          <button class="pw-toggle" type="button" data-pw-toggle>Show</button>
+        </div>
+        {% for e in pw_form.confirm_password.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </label>
+      <button class="btn btn-primary" type="submit">Update Password</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

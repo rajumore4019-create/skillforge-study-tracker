@@ -96,3 +96,16 @@ class DailyGoalForm(FlaskForm):
         validators=[DataRequired(), NumberRange(min=1, max=50)],
     )
     submit = SubmitField("Update Goals")
+
+
+class ChangePasswordForm(FlaskForm):
+    current_password = PasswordField("Current password", validators=[DataRequired()])
+    new_password = PasswordField(
+        "New password",
+        validators=[DataRequired(), Length(min=8, message="Use at least 8 characters.")],
+    )
+    confirm_password = PasswordField(
+        "Confirm new password",
+        validators=[DataRequired(), EqualTo("new_password", message="Passwords do not match.")],
+    )
+    submit = SubmitField("Update Password")
