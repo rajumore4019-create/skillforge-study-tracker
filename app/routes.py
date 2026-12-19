@@ -126,13 +126,17 @@ def register_routes(app):
             )
             if any(not inspector.has_table(tbl) for tbl in required_tables):
                 return jsonify({"status": "error", "database": "unmigrated"}), 503
+            dialect = db.engine.dialect.name
+            env_present = bool(get_raw_database_url_from_env())
+            is_ephemeral_render = bool(os.getenv("RENDER") and dialect != "postgresql")
             return (
                 jsonify(
                     {
-                        "status": "ok",
+                        "status": "degraded" if is_ephemeral_render else "ok",
                         "database": "connected",
-                        "engine": db.engine.dialect.name,
-                        "env_var_present": bool(get_raw_database_url_from_env()),
+                        "engine": dialect,
+                        "persistent": dialect == "postgresql",
+                        "env_var_present": env_present,
                     }
                 ),
                 200,

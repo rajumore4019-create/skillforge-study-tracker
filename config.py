@@ -4,6 +4,8 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from sqlalchemy.engine.url import make_url
+
 BASE_DIR = Path(__file__).resolve().parent
 
 DATABASE_ENV_KEYS: tuple[str, ...] = (
@@ -51,6 +53,17 @@ def normalize_database_url(raw_url: str | None) -> str:
             return "postgresql+psycopg://" + cleaned[len(legacy_prefix) :]
 
     return cleaned
+
+
+def validate_database_url(uri: str) -> str:
+    """Validate SQLAlchemy URI syntax without exposing credentials or secrets."""
+    try:
+        make_url(uri)
+    except Exception as exc:
+        raise ValueError(
+            "Invalid DATABASE_URL format. Check that it uses postgresql://... without extra spaces or quotes."
+        ) from exc
+    return uri
 
 
 class Config:

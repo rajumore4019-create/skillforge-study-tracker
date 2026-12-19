@@ -11,7 +11,7 @@ from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import inspect, text
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from config import get_raw_database_url_from_env, normalize_database_url
+from config import get_raw_database_url_from_env, normalize_database_url, validate_database_url
 
 load_dotenv()
 
@@ -47,10 +47,22 @@ def ensure_database_schema(app: Flask) -> None:
             has_alembic_table = inspector.has_table("alembic_version")
             migrations_dir = str(MIGRATIONS_DIR)
 
-            if has_user_table and not has_alembic_table:
-                stamp(directory=migrations_dir)
-            else:
-                upgrade(directory=migrations_dir)
+            alembic_rows: list[str] = []
+            if has_alembic_table:
+                with db.engine.connect() as ver_conn:
+                    alembic_rows = [
+                        row[0] for row in ver_conn.execute(text("SELECT version_num FROM alembic_version")).fetchall()
+                    ]
+
+            if has_user_table and (not has_alembic_table or not alembic_rows):
+                if inspector.has_table("quiz_attempt"):
+                    stamp(directory=migrations_dir, revision="2c61f887f1a6")
+                elif inspector.has_table("task_completion_log"):
+                    stamp(directory=migrations_dir, revision="90e9f5774d58")
+                else:
+                    stamp(directory=migrations_dir, revision="c19e0cf758a8")
+
+            upgrade(directory=migrations_dir)
         finally:
             if lock_conn is not None:
                 try:
@@ -68,8 +80,9 @@ def create_app(test_config=None):
 
     # Resolve runtime environment variables cleanly even if set after module import.
     raw_db_url = get_raw_database_url_from_env()
+    normalized_uri = normalize_database_url(raw_db_url)
     app.config["SECRET_KEY"] = (os.getenv("SECRET_KEY") or "").strip() or app.config["SECRET_KEY"]
-    app.config["SQLALCHEMY_DATABASE_URI"] = normalize_database_url(raw_db_url)
+    app.config["SQLALCHEMY_DATABASE_URI"] = validate_database_url(normalized_uri)
 
     if test_config:
         app.config.update(test_config)
